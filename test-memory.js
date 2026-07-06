@@ -332,6 +332,102 @@ console.log('\n=== Test 15: dirStack/undoStack sync after overflow ===');
 })();
 
 // ============================================================
+// Test 16: navigate() rejects invalid directions
+// ============================================================
+console.log('\n=== Test 16: navigate() rejects invalid directions ===');
+(function () {
+  var e = DCL.create({ cardCount: 40, seed: 2025, startIndex: 0 });
+  e.navigate('right');
+  var before = e.getState();
+
+  var threw = false;
+  try { e.navigate('foo'); } catch (err) { threw = true; }
+  assert(threw, 'navigate("foo") throws');
+
+  threw = false;
+  try { e.navigate('__proto__'); } catch (err) { threw = true; }
+  assert(threw, 'navigate("__proto__") throws');
+
+  var after = e.getState();
+  assert(after.cur.id === before.cur.id, 'current card unchanged after rejected direction');
+  assert(after.lockOrder.indexOf('foo') === -1, 'lockOrder not polluted by junk direction');
+  assert(!('foo' in after.lockMap), 'lockMap not polluted by junk direction');
+
+  var okAll = true;
+  for (var i = 0; i < DCL.DIRS.length; i++) {
+    if (!e.navigate(DCL.DIRS[i])) { okAll = false; break; }
+  }
+  assert(okAll, 'all 8 canonical directions still navigate');
+
+  // Same contract through the memory plugin wrapper
+  var em = DCL.create({ cardCount: 40, seed: 2025 });
+  DCL.use(em, 'memory');
+  em.navigate('right');
+  threw = false;
+  try { em.navigate('nope'); } catch (err) { threw = true; }
+  assert(threw, 'wrapped navigate (memory plugin) also throws');
+  assert(em.canUndo() && em.undo() !== null, 'memory plugin still works after rejected direction');
+})();
+
+// ============================================================
+// Test 17: seed validation and default-seed variety
+// ============================================================
+console.log('\n=== Test 17: seed validation ===');
+(function () {
+  var threw = false;
+  try { DCL.create({ cardCount: 5, seed: 'abc' }); } catch (err) { threw = true; }
+  assert(threw, 'create({seed:"abc"}) throws');
+
+  threw = false;
+  try { DCL.generateCards(5, 'abc'); } catch (err) { threw = true; }
+  assert(threw, 'generateCards(5, "abc") throws');
+
+  threw = false;
+  try { DCL.create({ cardCount: 5, seed: NaN }); } catch (err) { threw = true; }
+  assert(threw, 'create({seed:NaN}) throws');
+
+  var e0 = DCL.create({ cardCount: 5, seed: 0, startIndex: 0 });
+  assert(e0.cards.length === 5, 'seed 0 is a valid seed');
+
+  // Without a seed, cards must still vary (regression: every card came out identical)
+  var cards = DCL.generateCards(20);
+  var perms = {};
+  for (var i = 0; i < cards.length; i++) {
+    perms[DCL.DIRS.map(function (d) { return cards[i].attrs[d]; }).join(',')] = true;
+  }
+  assert(Object.keys(perms).length > 1, 'generateCards without seed produces varied cards');
+})();
+
+// ============================================================
+// Test 18: adjacent cards are decorrelated (seed mixing)
+// ============================================================
+console.log('\n=== Test 18: adjacent-card decorrelation ===');
+(function () {
+  // Regression: linear per-card seeds fed straight into the LCG gave adjacent
+  // same-value rates of 0%..34% per direction (expected: 1/N). Fixed seeds
+  // keep these assertions deterministic.
+  function adjacentRate(cards, dir) {
+    var m = 0;
+    for (var i = 0; i + 1 < cards.length; i++) {
+      if (cards[i].attrs[dir] === cards[i + 1].attrs[dir]) m++;
+    }
+    return m / (cards.length - 1);
+  }
+
+  var c8 = DCL.generateCards(20000, 2025);
+  var ok8 = DCL.DIRS.every(function (d) {
+    return Math.abs(adjacentRate(c8, d) - 1 / 8) < 0.02;
+  });
+  assert(ok8, 'N=8: adjacent same-value rate within 12.5% ± 2% for every direction');
+
+  var c20 = DCL.generateCards(20000, 2025, 20);
+  var ok20 = DCL.DIRS.every(function (d) {
+    return Math.abs(adjacentRate(c20, d) - 1 / 20) < 0.02;
+  });
+  assert(ok20, 'N=20: adjacent same-value rate within 5% ± 2% for every direction');
+})();
+
+// ============================================================
 // Summary
 // ============================================================
 console.log('\n' + '='.repeat(50));

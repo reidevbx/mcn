@@ -34,6 +34,20 @@ var DCL = (function () {
   var LCG_INC  = 1013904223;
   var SEED_STEP = 31337;
   var UNDO_MAX = 50;
+
+  // --- Seed mixer (splitmix32-style avalanche) ---
+  // Per-card seeds are generated linearly (baseSeed + i * SEED_STEP). Fed
+  // straight into the LCG they produce strongly correlated shuffles for
+  // neighbouring cards (the first LCG output is a linear function of the
+  // seed), skewing adjacent-card value repeats far from uniform. Mixing
+  // gives each card an effectively independent stream.
+  function mix32(x) {
+    x = (x + 0x9E3779B9) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x21F0AAAD) >>> 0;
+    x = Math.imul(x ^ (x >>> 15), 0x735A2D97) >>> 0;
+    return (x ^ (x >>> 15)) >>> 0;
+  }
+
   // --- Seeded shuffle (LCG) ---
   function shuffle(arr, seed) {
     var a = arr.slice();
@@ -49,6 +63,10 @@ var DCL = (function () {
 
   // --- Card generation ---
   function generateCards(count, baseSeed, categories) {
+    if (baseSeed == null) baseSeed = Date.now();
+    if (typeof baseSeed !== 'number' || !isFinite(baseSeed)) {
+      throw new Error('DCL: seed must be a finite number');
+    }
     var n = categories || 8;
     // Build the full value pool [1..n], then shuffle and take first 8
     var pool = [];
@@ -56,7 +74,7 @@ var DCL = (function () {
 
     var cards = [];
     for (var i = 0; i < count; i++) {
-      var shuffled = shuffle(pool, baseSeed + i * SEED_STEP);
+      var shuffled = shuffle(pool, mix32(baseSeed + i * SEED_STEP));
       var attrs = {};
       for (var d = 0; d < DIRS.length; d++) attrs[DIRS[d]] = shuffled[d];
       var card = { id: i, attrs: attrs };
@@ -218,14 +236,19 @@ var DCL = (function () {
      *
      * Returns an object describing what happened:
      *   { card, candidates, allMatches, released, lockMap, lockOrder }
+     *
+     * Throws on a direction outside DIRS.
      */
     function navigate(dir, targetId) {
+      if (DIRS.indexOf(dir) === -1) {
+        throw new Error('DCL: unknown direction "' + dir + '"');
+      }
       var cur = state.cur;
       var nMap = assign({}, state.lockMap);
       var nOrd = state.lockOrder.slice();
 
       // Step 1: lock if not already locked
-      if (!(dir in nMap)) {
+      if (!Object.prototype.hasOwnProperty.call(nMap, dir)) {
         nMap[dir] = cur.attrs[dir];
         nOrd.push(dir);
       }
