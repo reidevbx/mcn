@@ -4,7 +4,8 @@
  * Pure algorithm module with no DOM dependencies.
  * Can be used standalone or imported by a UI layer.
  *
- * Card shape: { id: Number, attrs: { leftUp, up, ..., rightDown } }
+ * Classic card shape: { id: Number, attrs: { leftUp, up, ..., rightDown } }
+ * Vector card shape: any unique-id object accepted by navigation.vectorize(card).
  * Cards are frozen (immutable) after generation.
  *
  * Usage:
@@ -34,6 +35,14 @@ var DCL = (function () {
   var LCG_INC  = 1013904223;
   var SEED_STEP = 31337;
   var UNDO_MAX = 50;
+  var VECTOR_EPSILON = 1e-12;
+
+  var DIR_AXIS = {
+    up: { axis: 0, sign: 1 }, down: { axis: 0, sign: -1 },
+    rightUp: { axis: 1, sign: 1 }, leftDown: { axis: 1, sign: -1 },
+    right: { axis: 2, sign: 1 }, left: { axis: 2, sign: -1 },
+    rightDown: { axis: 3, sign: 1 }, leftUp: { axis: 3, sign: -1 }
+  };
 
   // --- Seed mixer (splitmix32-style avalanche) ---
   // Per-card seeds are generated linearly (baseSeed + i * SEED_STEP). Fed
@@ -160,30 +169,166 @@ var DCL = (function () {
     return target;
   }
 
+  function cloneLockMap(src) {
+    var out = {};
+    for (var k in src) {
+      if (!src.hasOwnProperty(k)) continue;
+      var value = src[k];
+      out[k] = value && typeof value === 'object' ? assign({}, value) : value;
+    }
+    return out;
+  }
+
+  function vectorLength(v) {
+    var sum = 0;
+    for (var i = 0; i < v.length; i++) sum += v[i] * v[i];
+    return Math.sqrt(sum);
+  }
+
+  function normalizeVector(v) {
+    var len = vectorLength(v);
+    if (len <= VECTOR_EPSILON) return null;
+    return v.map(function (x) { return x / len; });
+  }
+
+  function dot(a, b) {
+    var sum = 0;
+    for (var i = 0; i < a.length; i++) sum += a[i] * b[i];
+    return sum;
+  }
+
+  function standardizeVectors(rawVectors) {
+    var width = rawVectors[0].length;
+    var means = [];
+    var scales = [];
+    for (var j = 0; j < width; j++) {
+      var mean = 0;
+      for (var i = 0; i < rawVectors.length; i++) mean += rawVectors[i][j];
+      mean /= rawVectors.length;
+      means[j] = mean;
+      var variance = 0;
+      for (var i = 0; i < rawVectors.length; i++) {
+        var diff = rawVectors[i][j] - mean;
+        variance += diff * diff;
+      }
+      scales[j] = Math.sqrt(variance / rawVectors.length) || 1;
+    }
+    return {
+      means: means,
+      scales: scales,
+      vectors: rawVectors.map(function (v) {
+        return v.map(function (x, j) { return (x - means[j]) / scales[j]; });
+      })
+    };
+  }
+
+  function orthogonalize(v, axes) {
+    var out = v.slice();
+    for (var a = 0; a < axes.length; a++) {
+      var projection = dot(out, axes[a]);
+      for (var j = 0; j < out.length; j++) out[j] -= projection * axes[a][j];
+    }
+    return normalizeVector(out);
+  }
+
+  /** Deterministic PCA via covariance power iteration with deflation. */
+  function buildPcaAxes(vectors, count) {
+    var width = vectors[0].length;
+    var covariance = [];
+    for (var r = 0; r < width; r++) {
+      covariance[r] = [];
+      for (var c = 0; c < width; c++) {
+        var sum = 0;
+        for (var i = 0; i < vectors.length; i++) sum += vectors[i][r] * vectors[i][c];
+        covariance[r][c] = sum / vectors.length;
+      }
+    }
+
+    var axes = [];
+    for (var axisIndex = 0; axisIndex < count; axisIndex++) {
+      var seed = [];
+      for (var j = 0; j < width; j++) seed[j] = j === axisIndex % width ? 1 : 0;
+      var current = orthogonalize(seed, axes);
+      if (!current) {
+        for (var candidate = 0; candidate < width && !current; candidate++) {
+          seed = [];
+          for (var j = 0; j < width; j++) seed[j] = j === candidate ? 1 : 0;
+          current = orthogonalize(seed, axes);
+        }
+      }
+      if (!current) throw new Error('DCL: vector data cannot produce ' + count + ' independent axes');
+
+      for (var iteration = 0; iteration < 100; iteration++) {
+        var next = [];
+        for (var r = 0; r < width; r++) next[r] = dot(covariance[r], current);
+        next = orthogonalize(next, axes);
+        if (!next) break;
+        var alignment = Math.abs(dot(next, current));
+        current = next;
+        if (1 - alignment < 1e-10) break;
+      }
+
+      // Fix PCA's arbitrary sign so the same dataset always gives the same directions.
+      var largest = 0;
+      for (var j = 1; j < width; j++) {
+        if (Math.abs(current[j]) > Math.abs(current[largest])) largest = j;
+      }
+      if (current[largest] < 0) current = current.map(function (x) { return -x; });
+      axes.push(current);
+    }
+    return axes;
+  }
+
+  function squaredDistance(a, b) {
+    var sum = 0;
+    for (var i = 0; i < a.length; i++) {
+      var diff = a[i] - b[i];
+      sum += diff * diff;
+    }
+    return sum;
+  }
+
+  function readField(card, key) {
+    return typeof key === 'function' ? key(card) : card[key];
+  }
+
+  function sameFilterValue(actual, expected) {
+    if (Array.isArray(actual)) return actual.indexOf(expected) !== -1;
+    return actual === expected;
+  }
+
   // --- Private internals registry (keyed by engine id) ---
   var internals = {};
   var nextId = 1;
 
   // --- Validate externally-supplied cards (opts.cards) ---
-  // Guarantees the invariants the algorithm relies on: |C| >= 2 (deadlock-free),
-  // unique ids (excludeId correctness), and 8 distinct numeric values per card.
-  function validateCards(cards) {
+  function validateCardCollection(cards) {
     if (!Array.isArray(cards) || cards.length < 2) {
       throw new Error('DCL: opts.cards must be an array with length >= 2');
     }
     var ids = {};
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
-      if (!c || typeof c.attrs !== 'object' || c.attrs === null) {
-        throw new Error('DCL: opts.cards[' + i + '] is missing an attrs object');
-      }
+      if (!c || typeof c !== 'object') throw new Error('DCL: opts.cards[' + i + '] must be an object');
       if (c.id === undefined || c.id === null) {
         throw new Error('DCL: opts.cards[' + i + '] is missing an id');
       }
-      if (ids.hasOwnProperty(c.id)) {
+      var idKey = '$' + String(c.id);
+      if (ids.hasOwnProperty(idKey)) {
         throw new Error('DCL: duplicate card id "' + c.id + '" (ids must be unique)');
       }
-      ids[c.id] = true;
+      ids[idKey] = true;
+    }
+  }
+
+  // Classic mode relies on eight distinct numeric directional attributes.
+  function validateClassicCards(cards) {
+    validateCardCollection(cards);
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (typeof c.attrs !== 'object' || c.attrs === null) {
+        throw new Error('DCL: opts.cards[' + i + '] is missing an attrs object');
+      }
       var seen = {};
       for (var d = 0; d < DIRS.length; d++) {
         var v = c.attrs[DIRS[d]];
@@ -198,37 +343,208 @@ var DCL = (function () {
     }
   }
 
+  function buildVectorModel(cards, config) {
+    if (typeof config.vectorize !== 'function') {
+      throw new Error('DCL: vector navigation requires navigation.vectorize(card)');
+    }
+    var dimensions = config.dimensions == null ? 4 : config.dimensions;
+    if (dimensions !== 4) {
+      throw new Error('DCL: vector navigation currently requires dimensions: 4');
+    }
+
+    var rawVectors = cards.map(function (card, i) {
+      var vector = config.vectorize(card);
+      if (!Array.isArray(vector) || vector.length < dimensions) {
+        throw new Error('DCL: vectorize(cards[' + i + ']) must return an array with at least 4 values');
+      }
+      return vector.map(function (value) {
+        if (typeof value !== 'number' || !isFinite(value)) {
+          throw new Error('DCL: vectorize must return only finite numbers');
+        }
+        return value;
+      });
+    });
+    var width = rawVectors[0].length;
+    for (var i = 1; i < rawVectors.length; i++) {
+      if (rawVectors[i].length !== width) {
+        throw new Error('DCL: vectorize must return vectors with a consistent length');
+      }
+    }
+
+    var standardized = standardizeVectors(rawVectors);
+    var axes;
+    if (config.axes !== undefined) {
+      if (!Array.isArray(config.axes) || config.axes.length !== dimensions) {
+        throw new Error('DCL: navigation.axes must contain exactly 4 vectors');
+      }
+      axes = config.axes.map(function (axis, i) {
+        if (!Array.isArray(axis) || axis.length !== width) {
+          throw new Error('DCL: navigation.axes[' + i + '] has the wrong length');
+        }
+        var normalized = normalizeVector(axis.map(function (value) {
+          if (typeof value !== 'number' || !isFinite(value)) {
+            throw new Error('DCL: navigation.axes must contain only finite numbers');
+          }
+          return value;
+        }));
+        if (!normalized) throw new Error('DCL: navigation.axes cannot contain a zero vector');
+        return normalized;
+      });
+    } else {
+      axes = buildPcaAxes(standardized.vectors, dimensions);
+    }
+
+    var coordinates = standardized.vectors.map(function (vector) {
+      return axes.map(function (axis) { return dot(vector, axis); });
+    });
+    var idToIndex = {};
+    for (var i = 0; i < cards.length; i++) idToIndex['$' + String(cards[i].id)] = i;
+    return {
+      rawVectors: rawVectors,
+      vectors: standardized.vectors,
+      means: standardized.means,
+      scales: standardized.scales,
+      axes: axes,
+      coordinates: coordinates,
+      idToIndex: idToIndex
+    };
+  }
+
   // --- Engine factory ---
 
   function create(opts) {
     opts = opts || {};
+    var navigation = opts.navigation || {};
+    var vectorMode = navigation.mode === 'vector';
+    if (navigation.mode !== undefined && navigation.mode !== 'vector' && navigation.mode !== 'classic') {
+      throw new Error('DCL: unknown navigation mode "' + navigation.mode + '"');
+    }
     var cardCount = opts.cardCount || 40;
     var baseSeed = opts.seed != null ? opts.seed : Date.now();
     var categories = opts.categories || 8;
     if (cardCount < 2) throw new Error('DCL: cardCount must be >= 2');
-    if (categories < 8) throw new Error('DCL: categories must be >= 8');
+    if (!vectorMode && categories < 8) throw new Error('DCL: categories must be >= 8');
     var cards;
     if (opts.cards) {
-      validateCards(opts.cards);
+      if (vectorMode) validateCardCollection(opts.cards);
+      else validateClassicCards(opts.cards);
       cards = opts.cards;
     } else {
+      if (vectorMode) throw new Error('DCL: vector navigation requires opts.cards');
       cards = generateCards(cardCount, baseSeed, categories);
     }
-    var _index = buildIndex(cards);
+    var _index = vectorMode ? null : buildIndex(cards);
+    var vectorModel = vectorMode ? buildVectorModel(cards, navigation) : null;
+    var filterKeys = Array.isArray(opts.filters) ? opts.filters.slice() : [];
+    var searchKeys = Array.isArray(opts.search) ? opts.search.slice() : [];
+    for (var configuredIndex = 0; configuredIndex < filterKeys.length; configuredIndex++) {
+      if (typeof filterKeys[configuredIndex] !== 'string' || !filterKeys[configuredIndex]) {
+        throw new Error('DCL: filters must contain non-empty field names');
+      }
+    }
+    for (var configuredIndex = 0; configuredIndex < searchKeys.length; configuredIndex++) {
+      if (typeof searchKeys[configuredIndex] !== 'string' || !searchKeys[configuredIndex]) {
+        throw new Error('DCL: search must contain non-empty field names');
+      }
+    }
+    var restartListeners = [];
+    var nearestK = navigation.nearestK == null ? 50 : navigation.nearestK;
+    var maxNeighbors = navigation.maxNeighbors == null ? cards.length - 1 : navigation.maxNeighbors;
+    if (vectorMode &&
+        (typeof nearestK !== 'number' || !isFinite(nearestK) || nearestK < 1 ||
+         typeof maxNeighbors !== 'number' || !isFinite(maxNeighbors) || maxNeighbors < 1)) {
+      throw new Error('DCL: nearestK and maxNeighbors must be finite numbers >= 1');
+    }
+    nearestK = Math.min(Math.floor(nearestK), cards.length - 1);
+    maxNeighbors = Math.min(Math.floor(maxNeighbors), cards.length - 1);
+    if (maxNeighbors < nearestK) maxNeighbors = nearestK;
+    var selection = navigation.selection || {};
+    if (vectorMode && selection.strategy !== undefined &&
+        selection.strategy !== 'weighted' && selection.strategy !== 'uniform') {
+      throw new Error('DCL: selection.strategy must be "weighted" or "uniform"');
+    }
+    var temperature = selection.temperature == null ? 1 : selection.temperature;
+    if (vectorMode && (typeof temperature !== 'number' || !isFinite(temperature) || temperature <= 0)) {
+      throw new Error('DCL: selection.temperature must be a positive finite number');
+    }
     var startIdx = opts.startIndex;
     if (startIdx === undefined || startIdx === null) {
       startIdx = Math.floor(Math.random() * cards.length);
     } else if (startIdx < 0 || startIdx >= cards.length) {
       throw new Error('DCL: startIndex out of range (0..' + (cards.length - 1) + ')');
     }
-    var state = createState(cards[startIdx]);
+    var state = createState(cards[startIdx], {});
 
-    function createState(startCard) {
+    function createState(startCard, filterMap) {
       return {
         cur: startCard,
         lockMap: {},
-        lockOrder: []
+        lockOrder: [],
+        filterMap: assign({}, filterMap || {})
       };
+    }
+
+    function notifyRestart() {
+      for (var i = 0; i < restartListeners.length; i++) restartListeners[i]();
+    }
+
+    function cardMatchesFilters(card, filterMap) {
+      var keys = Object.keys(filterMap);
+      for (var i = 0; i < keys.length; i++) {
+        if (!sameFilterValue(readField(card, keys[i]), filterMap[keys[i]])) return false;
+      }
+      return true;
+    }
+
+    function classicMatches(lockMap, excludeId, filterMap) {
+      var result = matchCards(cards, lockMap, excludeId, _index);
+      if (Object.keys(filterMap).length) {
+        result = result.filter(function (card) { return cardMatchesFilters(card, filterMap); });
+      }
+      return result;
+    }
+
+    function vectorMatchesLocks(cardIndex, lockMap, ignoredAxis) {
+      var keys = Object.keys(lockMap);
+      for (var i = 0; i < keys.length; i++) {
+        var lock = lockMap[keys[i]];
+        if (lock.axis === ignoredAxis) continue;
+        var coordinate = vectorModel.coordinates[cardIndex][lock.axis];
+        if (lock.polarity === 'positive' && coordinate + VECTOR_EPSILON < lock.threshold) return false;
+        if (lock.polarity === 'negative' && coordinate - VECTOR_EPSILON > lock.threshold) return false;
+      }
+      return true;
+    }
+
+    function vectorAllMatches(lockMap, filterMap) {
+      var result = [];
+      for (var i = 0; i < cards.length; i++) {
+        if (cardMatchesFilters(cards[i], filterMap) && vectorMatchesLocks(i, lockMap)) result.push(cards[i]);
+      }
+      return result;
+    }
+
+    function allMatchesFor(lockMap, filterMap) {
+      return vectorMode ? vectorAllMatches(lockMap, filterMap) : classicMatches(lockMap, undefined, filterMap);
+    }
+
+    function makeResult(card, candidates, released, lockMap, lockOrder, filterMap) {
+      var result = {
+        card: card,
+        candidates: candidates,
+        released: released,
+        lockMap: cloneLockMap(lockMap),
+        lockOrder: lockOrder.slice()
+      };
+      var cached;
+      Object.defineProperty(result, 'allMatches', {
+        enumerable: true,
+        get: function () {
+          if (!cached) cached = allMatchesFor(lockMap, filterMap);
+          return cached;
+        }
+      });
+      return result;
     }
 
     /**
@@ -239,7 +555,7 @@ var DCL = (function () {
      *
      * Throws on a direction outside DIRS.
      */
-    function navigate(dir, targetId) {
+    function navigateClassic(dir, targetId) {
       if (DIRS.indexOf(dir) === -1) {
         throw new Error('DCL: unknown direction "' + dir + '"');
       }
@@ -254,7 +570,7 @@ var DCL = (function () {
       }
 
       // Step 2: compute candidates
-      var candidates = matchCards(cards, nMap, cur.id, _index);
+      var candidates = classicMatches(nMap, cur.id, state.filterMap);
 
       // Step 3: FIFO unlock until non-empty
       var released = [];
@@ -262,7 +578,7 @@ var DCL = (function () {
         var oldest = nOrd.shift();
         released.push({ dir: oldest, val: nMap[oldest] });
         delete nMap[oldest];
-        candidates = matchCards(cards, nMap, cur.id, _index);
+        candidates = classicMatches(nMap, cur.id, state.filterMap);
       }
 
       if (!candidates.length) return null; // should not happen if |C| > 1
@@ -279,35 +595,126 @@ var DCL = (function () {
       }
       state.cur = picked || candidates[Math.floor(Math.random() * candidates.length)];
 
-      var navResult = {
-        card: state.cur,
-        candidates: candidates,
-        released: released,
-        lockMap: assign({}, nMap),
-        lockOrder: nOrd.slice()
-      };
-      var _navAllMatches;
-      Object.defineProperty(navResult, 'allMatches', {
-        enumerable: true,
-        get: function () {
-          if (!_navAllMatches) _navAllMatches = matchCards(cards, nMap, undefined, _index);
-          return _navAllMatches;
-        }
+      return makeResult(state.cur, candidates, released, nMap, nOrd, state.filterMap);
+    }
+
+    function vectorCandidates(curIndex, axisInfo, lockMap) {
+      var currentVector = vectorModel.vectors[curIndex];
+      var currentCoordinate = vectorModel.coordinates[curIndex][axisInfo.axis];
+      var ranked = [];
+      var hasDirectionalCard = false;
+      for (var i = 0; i < cards.length; i++) {
+        if (i === curIndex || !cardMatchesFilters(cards[i], state.filterMap)) continue;
+        var delta = axisInfo.sign * (vectorModel.coordinates[i][axisInfo.axis] - currentCoordinate);
+        if (delta > VECTOR_EPSILON) hasDirectionalCard = true;
+        ranked.push({
+          card: cards[i],
+          index: i,
+          delta: delta,
+          distance: Math.sqrt(squaredDistance(currentVector, vectorModel.vectors[i]))
+        });
+      }
+      // No card exists farther in this direction under the active filter: true local extreme.
+      if (!hasDirectionalCard) return { extreme: true, candidates: [] };
+      ranked.sort(function (a, b) {
+        return a.distance === b.distance ? String(a.card.id).localeCompare(String(b.card.id)) : a.distance - b.distance;
       });
-      return navResult;
+
+      var limit = Math.min(nearestK, ranked.length);
+      var cap = Math.min(maxNeighbors, ranked.length);
+      while (true) {
+        var candidates = [];
+        for (var i = 0; i < limit; i++) {
+          if (ranked[i].delta > VECTOR_EPSILON &&
+              vectorMatchesLocks(ranked[i].index, lockMap, axisInfo.axis)) {
+            candidates.push(ranked[i]);
+          }
+        }
+        if (candidates.length || limit >= cap) return { extreme: false, candidates: candidates };
+        limit = Math.min(cap, limit * 2);
+      }
+    }
+
+    function pickVectorCandidate(entries, targetId) {
+      if (targetId !== undefined) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].card.id === targetId) return entries[i];
+        }
+      }
+      if (selection.strategy === 'uniform') {
+        return entries[Math.floor(Math.random() * entries.length)];
+      }
+      var minDistance = entries[0].distance;
+      var total = 0;
+      var weights = [];
+      for (var i = 0; i < entries.length; i++) {
+        var weight = Math.exp(-(entries[i].distance - minDistance) / temperature);
+        weights.push(weight);
+        total += weight;
+      }
+      var point = Math.random() * total;
+      for (var i = 0; i < entries.length; i++) {
+        point -= weights[i];
+        if (point <= 0) return entries[i];
+      }
+      return entries[entries.length - 1];
+    }
+
+    function navigateVector(dir, targetId) {
+      if (DIRS.indexOf(dir) === -1) throw new Error('DCL: unknown direction "' + dir + '"');
+      var axisInfo = DIR_AXIS[dir];
+      var axisKey = 'axis' + axisInfo.axis;
+      var curIndex = vectorModel.idToIndex['$' + String(state.cur.id)];
+      var nMap = cloneLockMap(state.lockMap);
+      var nOrd = state.lockOrder.filter(function (key) { return key !== axisKey; });
+      delete nMap[axisKey];
+
+      var found = vectorCandidates(curIndex, axisInfo, nMap);
+      if (found.extreme) return null;
+      var released = [];
+      while (!found.candidates.length && nOrd.length) {
+        var oldest = nOrd.shift();
+        var oldLock = cloneLockMap({ value: nMap[oldest] }).value;
+        released.push({ dir: oldLock.dir, axis: oldest, val: oldLock });
+        delete nMap[oldest];
+        found = vectorCandidates(curIndex, axisInfo, nMap);
+      }
+      if (!found.candidates.length) return null;
+
+      var pickedEntry = pickVectorCandidate(found.candidates, targetId);
+      var picked = pickedEntry.card;
+      var threshold = vectorModel.coordinates[pickedEntry.index][axisInfo.axis];
+      nMap[axisKey] = Object.freeze({
+        axis: axisInfo.axis,
+        polarity: axisInfo.sign > 0 ? 'positive' : 'negative',
+        threshold: threshold,
+        dir: dir
+      });
+      nOrd.push(axisKey);
+      state.cur = picked;
+      state.lockMap = nMap;
+      state.lockOrder = nOrd;
+      return makeResult(picked, found.candidates.map(function (entry) { return entry.card; }), released,
+        nMap, nOrd, state.filterMap);
+    }
+
+    function navigate(dir, targetId) {
+      return vectorMode ? navigateVector(dir, targetId) : navigateClassic(dir, targetId);
     }
 
     function reset() {
-      var idx = Math.floor(Math.random() * cards.length);
-      state = createState(cards[idx]);
+      var available = cards.filter(function (card) { return cardMatchesFilters(card, state.filterMap); });
+      var card = available[Math.floor(Math.random() * available.length)];
+      state = createState(card, state.filterMap);
     }
 
     function getState() {
       var s = {
         cur: state.cur,
-        lockMap: assign({}, state.lockMap),
+        lockMap: cloneLockMap(state.lockMap),
         lockOrder: state.lockOrder.slice(),
       };
+      if (filterKeys.length) s.filterMap = assign({}, state.filterMap);
       // Lazy getter — allMatches is only computed when accessed
       var _allMatches;
       Object.defineProperty(s, 'allMatches', {
@@ -315,7 +722,7 @@ var DCL = (function () {
         get: function () {
           // Use the snapshot's lockMap, not live state — otherwise a later
           // navigate() would make s.allMatches inconsistent with s.lockMap.
-          if (!_allMatches) _allMatches = matchCards(cards, s.lockMap, undefined, _index);
+          if (!_allMatches) _allMatches = allMatchesFor(s.lockMap, s.filterMap || {});
           return _allMatches;
         }
       });
@@ -325,8 +732,71 @@ var DCL = (function () {
     /** Restore full internal state (used by plugins via internals registry) */
     function _setState(s) {
       state.cur = s.cur;
-      state.lockMap = s.lockMap;
-      state.lockOrder = s.lockOrder;
+      state.lockMap = cloneLockMap(s.lockMap);
+      state.lockOrder = s.lockOrder.slice();
+      if (s.filterMap) state.filterMap = assign({}, s.filterMap);
+    }
+
+    function assertConfiguredKey(key, configured, kind) {
+      if (configured.indexOf(key) === -1) throw new Error('DCL: unknown ' + kind + ' key "' + key + '"');
+    }
+
+    function setFilter(key, value) {
+      assertConfiguredKey(key, filterKeys, 'filter');
+      var nextFilters = assign({}, state.filterMap);
+      nextFilters[key] = value;
+      var available = cards.filter(function (card) { return cardMatchesFilters(card, nextFilters); });
+      if (!available.length) return null;
+      state = createState(available[Math.floor(Math.random() * available.length)], nextFilters);
+      notifyRestart();
+      return getState();
+    }
+
+    function clearFilter(key) {
+      var nextFilters = assign({}, state.filterMap);
+      if (key === undefined) nextFilters = {};
+      else {
+        assertConfiguredKey(key, filterKeys, 'filter');
+        delete nextFilters[key];
+      }
+      var available = cards.filter(function (card) { return cardMatchesFilters(card, nextFilters); });
+      state = createState(available[Math.floor(Math.random() * available.length)], nextFilters);
+      notifyRestart();
+      return getState();
+    }
+
+    function jumpTo(query) {
+      if (!query || typeof query !== 'object') throw new Error('DCL: jumpTo(query) requires an object');
+      var keys = Object.keys(query);
+      if (!keys.length) throw new Error('DCL: jumpTo(query) requires at least one search key');
+      for (var i = 0; i < keys.length; i++) assertConfiguredKey(keys[i], searchKeys, 'search');
+      var target = null;
+      for (var i = 0; i < cards.length && !target; i++) {
+        var match = true;
+        for (var k = 0; k < keys.length; k++) {
+          var actual = readField(cards[i], keys[k]);
+          var expected = query[keys[k]];
+          if (typeof actual === 'string' && typeof expected === 'string') {
+            if (actual.toLowerCase() !== expected.toLowerCase()) { match = false; break; }
+          } else if (actual !== expected) { match = false; break; }
+        }
+        if (match) target = cards[i];
+      }
+      if (!target) return null;
+      state = createState(target, {});
+      notifyRestart();
+      return getState();
+    }
+
+    function getVectorData(cardOrId) {
+      if (!vectorMode) return null;
+      var id = cardOrId && typeof cardOrId === 'object' ? cardOrId.id : cardOrId;
+      var index = vectorModel.idToIndex['$' + String(id)];
+      if (index === undefined) return null;
+      return {
+        vector: vectorModel.vectors[index].slice(),
+        coordinates: vectorModel.coordinates[index].slice()
+      };
     }
 
     var engineId = nextId++;
@@ -337,7 +807,22 @@ var DCL = (function () {
       getState: getState,
       _id: engineId
     };
-    internals[engineId] = { setState: _setState, index: _index };
+    if (filterKeys.length) {
+      engine.setFilter = setFilter;
+      engine.clearFilter = clearFilter;
+    }
+    if (searchKeys.length) engine.jumpTo = jumpTo;
+    if (vectorMode) engine.getVectorData = getVectorData;
+    internals[engineId] = {
+      setState: _setState,
+      index: _index,
+      resultFromState: function (flags) {
+        return assign(makeResult(state.cur, allMatchesFor(state.lockMap, state.filterMap).filter(function (card) {
+          return card.id !== state.cur.id;
+        }), [], state.lockMap, state.lockOrder, state.filterMap), flags);
+      },
+      onRestart: function (listener) { restartListeners.push(listener); }
+    };
     return engine;
   }
 
@@ -385,12 +870,14 @@ var DCL = (function () {
     function restore(snap) {
       priv.setState({
         cur: snap.cur,
-        lockMap: assign({}, snap.lockMap),
-        lockOrder: snap.lockOrder.slice()
+        lockMap: cloneLockMap(snap.lockMap),
+        lockOrder: snap.lockOrder.slice(),
+        filterMap: snap.filterMap ? assign({}, snap.filterMap) : undefined
       });
     }
 
     function resultFromState(flags) {
+      if (priv.resultFromState) return priv.resultFromState(flags);
       var s = _getState.call(engine);
       var r = assign({
         card: s.cur,
@@ -431,6 +918,15 @@ var DCL = (function () {
       peekAllCache = null;
     }
 
+    function clearHistory() {
+      undoStack = [];
+      redoStack = [];
+      dirStack = [];
+      invalidateCache();
+    }
+
+    if (priv.onRestart) priv.onRestart(clearHistory);
+
     engine.navigate = function (dir) {
       var hint = dirHint(dir);
       if (hint === 'undo') { invalidateCache(); return engine.undo(); }
@@ -455,10 +951,7 @@ var DCL = (function () {
     };
 
     engine.reset = function () {
-      undoStack = [];
-      redoStack = [];
-      dirStack  = [];
-      invalidateCache();
+      clearHistory();
       _reset.call(engine);
     };
 

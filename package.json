@@ -1,8 +1,11 @@
 {
   "name": "@reichill/dcl",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Directional Constraint Locking — a spatial-movement-driven multidimensional filtering algorithm",
   "main": "public/dcl.js",
+  "scripts": {
+    "test": "node test-memory.js && node test-vector.js"
+  },
   "files": [
     "public/dcl.js"
   ],

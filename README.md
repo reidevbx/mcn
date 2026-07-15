@@ -73,12 +73,42 @@ import DCL from '@reichill/dcl';
 <script>const engine = DCL.create({ cardCount: 100 });</script>
 ```
 
+## Vector Similarity Navigation
+
+Vector mode explores cards that are similar to the current card, then uses four
+automatically learned PCA axes to divide that neighborhood into eight directions.
+Classic mode remains the default.
+
+```js
+const engine = DCL.create({
+  cards,
+  startIndex: 0,
+  navigation: {
+    mode: 'vector',
+    vectorize: card => card.vector, // finite numeric array, length >= 4
+    nearestK: 50,
+    maxNeighbors: 500,
+    selection: { strategy: 'weighted', temperature: 1 }
+  },
+  filters: ['type'],
+  search: ['name']
+});
+
+engine.navigate('up');
+engine.setFilter('type', 'Electric'); // clears locks/history and restarts
+engine.jumpTo({ name: 'Pikachu' });   // exact jump, then starts fresh
+```
+
+At an axis extreme, `navigate()` returns `null` without changing state. Search
+and filter changes start a new exploration and clear memory-plugin history.
+
 ## Documentation
 
 | Document | EN | 中文 |
 |----------|----|----|
 | Algorithm Specification | [specification.md](docs/en/specification.md) | [specification.md](docs/zh/specification.md) |
 | Concept Document | [concept.md](docs/en/concept.md) | [concept.md](docs/zh/concept.md) |
+| Version History | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Run Locally
 

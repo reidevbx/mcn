@@ -71,6 +71,34 @@ import DCL from '@reichill/dcl';
 <script>const engine = DCL.create({ cardCount: 100 });</script>
 ```
 
+## 向量相似導航
+
+向量模式會先找出與目前卡相似的卡，再利用自動學出的四條 PCA 軸，把附近卡片分配到八個方向。
+經典等值模式仍是預設行為。
+
+```js
+const engine = DCL.create({
+  cards,
+  startIndex: 0,
+  navigation: {
+    mode: 'vector',
+    vectorize: card => card.vector, // 至少 4 個有限數字
+    nearestK: 50,
+    maxNeighbors: 500,
+    selection: { strategy: 'weighted', temperature: 1 }
+  },
+  filters: ['type'],
+  search: ['name']
+});
+
+engine.navigate('up');
+engine.setFilter('type', 'Electric'); // 清空鎖與歷史後重新開始
+engine.jumpTo({ name: 'Pikachu' });   // 精準跳轉後重新開始
+```
+
+到達某條軸的極值時，`navigate()` 回傳 `null` 且不改變狀態。搜尋與篩選會開始新的探索，
+並清空 memory plugin 的歷史。
+
 ## 文件
 
 | 文件 | 說明 |
@@ -79,6 +107,7 @@ import DCL from '@reichill/dcl';
 | [演算法規格書（English）](docs/en/specification.md) | Formal definition, properties, and proofs |
 | [概念文件（中文）](docs/zh/concept.md) | 原始概念構想與設計思考 |
 | [Concept Document（English）](docs/en/concept.md) | Concept writeup and design thinking |
+| [版本變更紀錄](CHANGELOG.md) | 從完整 Git 歷史重建的版本摘要與 commit 對照 |
 
 ## 本地運行
 
