@@ -71,6 +71,33 @@ import DCL from '@reichill/dcl';
 <script>const engine = DCL.create({ cardCount: 100 });</script>
 ```
 
+## 2D 動量羅盤導航（Compass Mode，推薦用於照片與卡牌）
+
+`compass` 模式以兩條正交軸構成真正的 2D 羅盤（`↗` 即 `↑ + →`），結合平滑的 EMA 動量與其餘維度的相似度，讓你在照片 Embedding 或卡牌屬性空間裡自由漂流——到達邊界時自動沿脊滑行、**永不走到死路**，且 `peekAll()` 8 格保證不重複。
+
+```js
+const engine = DCL.create({
+  cards,
+  startIndex: 0,
+  navigation: {
+    mode: 'compass',
+    vectorize: card => card.vector, // 至少 2 個有限數字
+    normalization: 'center',        // 預設保留自訂權重；未縮放數值可用 'zscore'
+    momentum: 0.45,                 // 軌跡慣性強度 [0, 1)
+    cohesion: 1.0,                  // 其餘維度風格／屬性連貫性
+    temperature: 0.35               // 隨機驚喜度
+  },
+  filters: ['type'],
+  search: ['name']
+});
+DCL.use(engine, 'memory');          // 可傳 { autoUndo: false } 關閉反方向自動 undo
+
+engine.navigate('rightUp');         // 真正的 45° 合成方向
+engine.setLens(1);                  // 切換到下一組 PCA 軸（如 PC3×PC4）
+```
+
+詳見 [Compass 模式規格與串接指南](docs/zh/compass.md)。
+
 ## 向量相似導航
 
 向量模式會先找出與目前卡相似的卡，再利用自動學出的四條 PCA 軸，把附近卡片分配到八個方向。
@@ -104,6 +131,7 @@ engine.jumpTo({ name: 'Pikachu' });   // 精準跳轉後重新開始
 | 文件 | 說明 |
 |------|------|
 | [演算法規格書（中文）](docs/zh/specification.md) | 形式化定義、性質證明、複雜度分析 |
+| [Compass 動量羅盤規格（中文）](docs/zh/compass.md) | 零死路 2D 動量羅盤設計、API 與卡牌／照片串接指南 |
 | [演算法規格書（English）](docs/en/specification.md) | Formal definition, properties, and proofs |
 | [概念文件（中文）](docs/zh/concept.md) | 原始概念構想與設計思考 |
 | [Concept Document（English）](docs/en/concept.md) | Concept writeup and design thinking |

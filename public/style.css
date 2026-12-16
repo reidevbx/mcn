@@ -423,11 +423,199 @@ h1 span { color: var(--accent-light); }
   font-style: italic;
 }
 
+/* Mode switcher */
+
+#mode-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mode-tab {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: all .14s;
+}
+.mode-tab:hover {
+  border-color: var(--border2);
+  color: var(--text);
+}
+.mode-tab.active {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: #fff;
+}
+.mode-badge {
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.06);
+  color: var(--muted);
+}
+.mode-tab.active .mode-badge {
+  background: rgba(139,152,255,0.22);
+  color: var(--accent-light);
+}
+
+/* Compass tiles & cards */
+
+.dir-btn.compass-tile {
+  border-color: rgba(255,255,255,0.12);
+  justify-content: space-between;
+  padding: 10px;
+}
+.dir-btn.compass-tile::before {
+  background: rgba(255,255,255,0.12);
+}
+.dir-btn.compass-tile:hover {
+  border-color: rgba(255,255,255,0.42);
+  transform: translateY(-1px);
+}
+.dir-btn.compass-tile:active {
+  transform: scale(.96);
+}
+.dir-btn.compass-tile.peek-undo,
+.dir-btn.compass-tile.peek-redo {
+  border-style: dashed;
+  border-color: rgba(255,255,255,0.35);
+}
+
+.tile-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+
+.tile-arrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: rgba(255,255,255,0.92);
+  background: rgba(7,7,13,0.45);
+  backdrop-filter: blur(6px);
+  border-radius: 4px;
+  padding: 2px 6px;
+  line-height: 1.2;
+}
+
+.tile-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.85);
+  background: rgba(7,7,13,0.45);
+  backdrop-filter: blur(6px);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
+.tile-bottom {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+
+.tile-id {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.45);
+}
+
+.tile-meta {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: rgba(255,255,255,0.82);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.45);
+}
+
+#current-card.compass-card {
+  border: 2px solid rgba(255,255,255,0.75);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+  justify-content: space-between;
+  padding: 12px;
+}
+#current-card.compass-card .card-id {
+  font-size: 28px;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.4);
+}
+#current-card.compass-card .card-sub {
+  color: rgba(255,255,255,0.9);
+  background: rgba(7,7,13,0.45);
+  backdrop-filter: blur(6px);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.momentum-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  color: var(--accent-light);
+  letter-spacing: .03em;
+}
+
+.lens-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 2px 8px;
+  color: var(--text);
+  cursor: pointer;
+  transition: all .12s;
+}
+.lens-pill:hover {
+  border-color: var(--accent-border);
+  color: #fff;
+}
+
+.pool-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+  border: 1px solid rgba(255,255,255,0.25);
+  flex-shrink: 0;
+}
+
 /* Controls */
 
 #controls {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 48px;
 }
 

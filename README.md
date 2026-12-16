@@ -73,6 +73,34 @@ import DCL from '@reichill/dcl';
 <script>const engine = DCL.create({ cardCount: 100 });</script>
 ```
 
+## 2D Momentum Compass Navigation (Recommended for Photos & Cards)
+
+`compass` mode maps the 8 directions onto a true 2D plane (`rightUp` blends `up` + `right`),
+combining bounded EMA direction momentum with orthogonal full-space similarity. It smoothly
+surfs dataset boundaries with **zero dead ends** (as long as at least 2 cards match active filters)
+and guarantees 8 distinct preview cards in `peekAll()`.
+
+```js
+const engine = DCL.create({
+  cards,
+  startIndex: 0,
+  navigation: {
+    mode: 'compass',
+    vectorize: card => card.vector, // finite numeric array, length >= 2
+    normalization: 'center',        // preserves feature weights; 'zscore' or 'none' also supported
+    momentum: 0.45,                 // trajectory inertia in [0, 1)
+    cohesion: 1.0,                  // off-plane style/attribute similarity weight
+    temperature: 0.35               // stochasticity
+  },
+  filters: ['type'],
+  search: ['name']
+});
+DCL.use(engine, 'memory');          // pass { autoUndo: false } to disable opposite-dir auto-undo
+
+engine.navigate('rightUp');
+engine.setLens(1);                  // rotate to the next PCA axis pair (e.g. PC3 x PC4)
+```
+
 ## Vector Similarity Navigation
 
 Vector mode explores cards that are similar to the current card, then uses four
@@ -107,6 +135,7 @@ and filter changes start a new exploration and clear memory-plugin history.
 | Document | EN | 中文 |
 |----------|----|----|
 | Algorithm Specification | [specification.md](docs/en/specification.md) | [specification.md](docs/zh/specification.md) |
+| Compass Navigation Guide | [compass.md](docs/en/compass.md) | [compass.md](docs/zh/compass.md) |
 | Concept Document | [concept.md](docs/en/concept.md) | [concept.md](docs/zh/concept.md) |
 | Version History | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.md](CHANGELOG.md) |
 

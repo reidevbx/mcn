@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DCL — Directional Constraint Locking</title>
-  <meta name="description" content="A spatial-movement-driven multidimensional filtering algorithm. Navigate in 8 directions to accumulate constraints and explore data.">
-  <meta property="og:title" content="DCL — Directional Constraint Locking">
-  <meta property="og:description" content="A spatial-movement-driven multidimensional filtering algorithm.">
+  <title>DCL — Directional Constraint Locking &amp; Momentum Compass</title>
+  <meta name="description" content="A spatial-movement-driven exploration algorithm. Navigate in 8 directions with 2D Momentum Compass (zero dead ends) or Classic exact-match locking.">
+  <meta property="og:title" content="DCL — Directional Constraint Locking &amp; Momentum Compass">
+  <meta property="og:description" content="A spatial-movement-driven exploration algorithm with 2D Momentum Compass and Classic locking.">
   <meta property="og:type" content="website">
   <link rel="alternate" hreflang="zh-Hant" href="./zh/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,48 +14,54 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body
+  data-lang="en"
   data-i18n-hint="Click any direction to start"
   data-i18n-fifo="FIFO unlock:"
   data-i18n-pool-empty="No constraints locked yet"
   data-i18n-trail-empty="No trail yet"
+  data-i18n-pool-label-classic="POOL SIZE"
+  data-i18n-pool-label-compass="VISITED"
+  data-i18n-pool-title-classic="Candidate Pool"
+  data-i18n-pool-title-compass="Local Candidates (Top-M Scored)"
+  data-i18n-compass-idle="Momentum (0.00, 0.00) · click any surrounding card"
+  data-i18n-compass-pool-empty="Click any surrounding card to see scored local neighbors"
+  data-i18n-lens="Lens"
+  data-i18n-undo="UNDO"
+  data-i18n-redo="REDO"
+  data-i18n-footer-classic="100 cards · 8 directions · A–T categories"
+  data-i18n-footer-compass="160 visual cards · 2D Momentum Compass · zero dead ends"
 >
 
   <section id="intro">
     <div class="wordmark">
-      <span>DCL · Directional Constraint Locking</span>
+      <span>DCL · Spatial Exploration Engine</span>
       <a class="lang-switch" href="./zh/">中文</a>
     </div>
-    <h1>Direction as Filter,<br><span>Movement as Lock</span></h1>
-    <p class="tagline">A spatial-movement-driven multidimensional filtering algorithm. Each card holds 8 distinct values drawn from {1…N}, one per direction (here N = 20, shown as A–T). Move in any direction to lock that dimension's value.</p>
-    <div class="rules-grid">
-      <div class="rule">
-        <div class="rule-num">RULE 01</div>
-        <div class="rule-text">The first move in any direction <strong>locks</strong> that dimension's value. Every subsequent step must satisfy all locked constraints.</div>
-      </div>
-      <div class="rule">
-        <div class="rule-num">RULE 02</div>
-        <div class="rule-text">Matching cards form a <strong>candidate pool</strong>. Keep moving to randomly pick from the pool.</div>
-      </div>
-      <div class="rule">
-        <div class="rule-num">RULE 03</div>
-        <div class="rule-text">Accumulate up to <strong>8 directional</strong> constraints. More locks = smaller intersection = closer to a specific target.</div>
-      </div>
-      <div class="rule">
-        <div class="rule-num">RULE 04</div>
-        <div class="rule-text">When no cards match, <strong>FIFO unlock</strong> releases the oldest constraint first. You never get stuck.</div>
-      </div>
-    </div>
+    <h1 id="hero-title">Direction as Intent,<br><span>Zero Dead Ends</span></h1>
+    <p class="tagline" id="hero-tagline">Explore multidimensional spaces by moving in 8 directions. Compass mode maps 2 orthonormal PCA axes onto a true 2D plane (diagonals blend both axes), accumulates smooth EMA momentum, and surfs boundaries without ever getting stuck.</p>
+    <div class="rules-grid" id="rules-grid"></div>
     <div class="divider"></div>
   </section>
 
   <section id="demo">
+    <div id="mode-tabs">
+      <button class="mode-tab active" id="tab-compass" onclick="switchMode('compass')">
+        <span>Compass Mode</span>
+        <span class="mode-badge">2D Momentum</span>
+      </button>
+      <button class="mode-tab" id="tab-classic" onclick="switchMode('classic')">
+        <span>Classic Mode</span>
+        <span class="mode-badge">Exact Lock</span>
+      </button>
+    </div>
+
     <div id="status">
       <div class="status-locks" id="locks-bar">
         <span class="status-hint">Click any direction to start</span>
       </div>
       <div class="status-pool">
-        <div class="pool-num" id="pool-count">40</div>
-        <div class="pool-label">POOL SIZE</div>
+        <div class="pool-num" id="pool-count">1</div>
+        <div class="pool-label" id="pool-label">VISITED</div>
       </div>
     </div>
 
@@ -63,9 +69,9 @@
     <div id="navigator"></div>
 
     <div id="pool-display">
-      <div class="pool-title">Candidate Pool</div>
+      <div class="pool-title" id="pool-title">Local Candidates (Top-M Scored)</div>
       <div class="pool-cards" id="pool-cards">
-        <span class="pool-empty">No constraints locked yet</span>
+        <span class="pool-empty">Click any surrounding card to see scored local neighbors</span>
       </div>
     </div>
 
@@ -77,16 +83,17 @@
     <div id="controls">
       <button class="ctrl-btn" onclick="resetDCL()">Reset</button>
       <button class="ctrl-btn" onclick="clearHistory()">Clear trail</button>
-      <label class="ctrl-toggle"><input type="checkbox" id="memory-toggle" onchange="toggleMemory(this.checked)"><span>Memory</span></label>
-      <button class="ctrl-btn" id="undo-btn" onclick="undoDCL()" disabled style="display:none">Undo</button>
-      <button class="ctrl-btn" id="redo-btn" onclick="redoDCL()" disabled style="display:none">Redo</button>
+      <button class="ctrl-btn" id="lens-btn" onclick="cycleLens()">Switch Lens</button>
+      <label class="ctrl-toggle" id="memory-toggle-wrap"><input type="checkbox" id="memory-toggle" onchange="toggleMemory(this.checked)"><span id="memory-toggle-label">Auto-undo</span></label>
+      <button class="ctrl-btn" id="undo-btn" onclick="undoDCL()" disabled>Undo</button>
+      <button class="ctrl-btn" id="redo-btn" onclick="redoDCL()" disabled>Redo</button>
     </div>
   </section>
 
   <footer id="footer">
     <span class="footer-text">DCL Algorithm</span>
     <a class="footer-link" href="https://github.com/reidevbx/dcl" target="_blank" rel="noopener">GitHub</a>
-    <span class="footer-text" style="color:var(--border2)">100 cards · 8 directions · A–T categories</span>
+    <span class="footer-text" id="footer-meta" style="color:var(--border2)">160 visual cards · 2D Momentum Compass · zero dead ends</span>
   </footer>
 
   <script src="dcl.js"></script>

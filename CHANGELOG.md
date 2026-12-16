@@ -11,6 +11,11 @@
 
 ### 新增
 
+- 新增 `compass` 模式（2D 動量羅盤導航）：以真正 2D 正交平面映射 8 方向（對角線即合成方向），搭配有界 EMA 方向動量、局部尺度無因次化目標打分、正交維度相似度與近期防重複冷卻，解決極值死路與 FIFO 連坐問題。
+- `compass` 模式支援 `normalization`（預設 `'center'` 保留特徵權重，另支援 `'zscore'`／`'none'`）、混合式 PCA（低維對稱共變異數、高維 $O(nD)$ 無矩陣冪迭代）、`setLens()` 鏡頭切換，以及 `peekAll()` 8 格卡片去重。
+- `memory` 插件支援選配 `{ autoUndo: false }`，並完整保存／還原 `compass` 模式的動量、鏡頭索引與近期造訪紀錄。
+- 新增 `test-compass.js` 測試套件與 `docs/zh/compass.md` 規格及串接指南。
+- `getVectorData(cardOrId)` 省略參數時預設回傳當前卡 `state.cur`。
 - 新增 opt-in 向量相似導航：先以完整標準化向量尋找近鄰，再以四條 PCA 軸將相似卡分配到八個方向。
 - 支援 `navigation.vectorize(card)`、預先計算的 `navigation.axes`、`nearestK`、`maxNeighbors`，以及加權／均勻隨機選擇。
 - 新增向量軸門檻鎖；成功移動後，門檻更新為落點卡座標。

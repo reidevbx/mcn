@@ -205,13 +205,13 @@ E[|P|] ≈ n / P(8, k)
 where P(8, k) = 8 × 7 × ... × (8-k+1)  (falling factorial, permutation constraint)
 ```
 
-**When N>8**: Each card independently picks 8 distinct values from {1…N}. Values across different directions are effectively independent (the per-direction probability of matching any specific value v is 8/N). The expected pool size per lock becomes:
+**When N>8**: Each card selects 8 distinct values from {1…N}, so the falling-factorial formula generalizes directly to any N ≥ 8:
 
 ```
-E[|P|] ≈ n × (8/N)^k
-
-where 8/N is the per-direction hit probability
+E[|P|] ≈ n / P(N, k) = n × (N-k)! / N!
 ```
+
+Each single locked direction has hit probability `1/N`, and `k` locked directions have joint probability `1 / P(N, k)`. Increasing N shrinks each bucket and causes pools to deplete faster (e.g., at N=20, n=100, k=2 yields only 100 / 380 ≈ 0.26 expected cards).
 
 **N=8 model** (permutation constraint applies):
 
@@ -224,7 +224,7 @@ where 8/N is the per-direction hit probability
 
 This shows that FIFO unlock triggers frequently with small card sets — even 2 locks on 40 cards yields an expected pool below 1. Practical recommendation for N=8: **n should be at least 56 (= P(8,2)) for a smooth experience with 2 simultaneous locks, and at least 336 for 3 locks**.
 
-For N>8, increasing N spreads values across a larger domain, reducing per-direction hit probability (8/N) and shrinking pool sizes faster. Choose N to balance discrimination strength against pool depletion risk for the target card count.
+For N>8, increasing N spreads values across a larger domain, reducing per-direction hit probability (1/N) and shrinking pool sizes faster. Choose N to balance discrimination strength against pool depletion risk for the target card count.
 
 ### 7.2 Fuzzy Matching Extension
 

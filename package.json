@@ -4,7 +4,7 @@
   "description": "Directional Constraint Locking — a spatial-movement-driven multidimensional filtering algorithm",
   "main": "public/dcl.js",
   "scripts": {
-    "test": "node test-memory.js && node test-vector.js"
+    "test": "node test-memory.js && node test-vector.js && node test-compass.js"
   },
   "files": [
     "public/dcl.js"
