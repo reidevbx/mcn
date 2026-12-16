@@ -1,12 +1,16 @@
-# DCL 演算法規格書（v1.0.0）
+# MCN 演算法規格書（v1.0.0）
 
-**2D 動量羅盤空間導航（2D Momentum Compass）**
+**動量羅盤導航（Momentum Compass Navigation）**
 
 ---
 
+## 演算法沿革
+
+[DCL](https://github.com/reidevbx/dcl)（Directional Constraint Locking，方向約束鎖定）會隨移動鎖定各維度的條件，以條件的交集縮小候選範圍。MCN（Momentum Compass Navigation，動量羅盤導航）源自 DCL 在實際資料上的驗證與迭代。MCN 把向量投影到二維平面，以移動方向和累積動量為候選項目評分。由於核心數學機制與導航模型都已改變，兩套演算法各自獨立發展。
+
 ## 1. 概述
 
-DCL 是一種零依賴、永無死路的 **8 方向空間導航演算法**，專為探索多維向量空間而設計（例如靈感照片的 CLIP／SigLIP Embedding，或寶可夢卡牌等混合結構化屬性資料）。
+MCN 是一種零依賴、永無死路的 **8 方向空間導航演算法**，專為探索多維向量空間而設計（例如靈感照片的 CLIP／SigLIP Embedding，或寶可夢卡牌等混合結構化屬性資料）。
 
 演算法將資料向量投影到一組由 2 條正交軸構成的 **2D 導航鏡頭（Lens）**，以 8 個真正的 2D 羅盤方向驅動移動，透過**有界 EMA 動量**累積軌跡偏好，並以**無因次目標打分**同時平衡前進方向與其餘維度的風格連貫性。
 
@@ -76,7 +80,7 @@ $$P(j) \propto \exp\left(-\frac{\text{cost}(j) - \min \text{cost}}{\tau}\right)$
 
 ## 4. API 規格
 
-### `DCL.create(opts)`
+### `MCN.create(opts)`
 
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
@@ -106,7 +110,7 @@ $$P(j) \propto \exp\left(-\frac{\text{cost}(j) - \min \text{cost}}{\tau}\right)$
 - `engine.setLens(indexOrPair)` → 切換 2D 鏡頭、重設動量並更新預覽快取
 - `engine.getVectorData(cardOrId?)` → `{ vector, coordinates: [x, y], lensIndex, lensCount }`（省略參數預設 `state.cur`）
 - `engine.setFilter(key, val)` / `engine.clearFilter(key?)` / `engine.jumpTo(query)` / `engine.reset()`
-- `DCL.use(engine, 'memory', { autoUndo?: boolean })` → 新增 `undo()`, `redo()`, `canUndo()`, `canRedo()`, `peek(dir)`, `peekAll()`（最多 50 步歷史；`autoUndo` 預設 `true`）
+- `MCN.use(engine, 'memory', { autoUndo?: boolean })` → 新增 `undo()`, `redo()`, `canUndo()`, `canRedo()`, `peek(dir)`, `peekAll()`（最多 50 步歷史；`autoUndo` 預設 `true`）
 
 ---
 

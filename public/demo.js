@@ -1,7 +1,7 @@
 /**
- * DCL Demo — Interactive 2D Momentum Compass UI (v1.0)
+ * MCN Demo — Interactive 2D Momentum Compass UI (v1.0)
  *
- * Pure static UI over dcl.js using 160 synthetic 4D visual gradient cards.
+ * Pure static UI over mcn.js using 160 synthetic 4D visual gradient cards.
  */
 (function () {
   'use strict';
@@ -98,14 +98,14 @@
     trail = [];
     visited = {};
     lastCandidates = [];
-    engine = DCL.create({
+    engine = MCN.create({
       cards: visualCards,
       normalization: 'center',
       momentum: 0.45,
       cohesion: 1.0,
       temperature: 0.35
     });
-    DCL.use(engine, 'memory', { autoUndo: autoUndo });
+    MCN.use(engine, 'memory', { autoUndo: autoUndo });
     visited[engine.getState().cur.id] = true;
     updateMemoryBtns();
     render();
@@ -260,7 +260,7 @@
     initEngine();
   };
 
-  window.undoDCL = function () {
+  window.undoMCN = function () {
     var result = engine.undo();
     if (!result) return;
     if (trail.length) trail.pop();
@@ -269,7 +269,7 @@
     updateMemoryBtns();
   };
 
-  window.redoDCL = function () {
+  window.redoMCN = function () {
     var prev = engine.getState().cur;
     var result = engine.redo();
     if (!result) return;
@@ -280,7 +280,7 @@
     updateMemoryBtns();
   };
 
-  window.resetDCL = function () {
+  window.resetMCN = function () {
     engine.reset();
     trail = [];
     visited = {};

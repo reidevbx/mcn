@@ -1,20 +1,21 @@
 {
-  "name": "@reichill/dcl",
+  "name": "@reichill/mcn",
   "version": "1.0.0",
-  "description": "2D Momentum Compass — a zero-dead-end, 8-direction spatial navigation engine for vector spaces (photos, cards, embeddings)",
-  "main": "public/dcl.js",
-  "types": "public/dcl.d.ts",
+  "description": "Momentum Compass Navigation — a zero-dead-end, 8-direction spatial navigation engine for vector spaces (photos, cards, embeddings)",
+  "main": "public/mcn.js",
+  "types": "public/mcn.d.ts",
   "scripts": {
-    "test": "node test.js"
+    "test": "node test.js && node test-exports.mjs"
   },
   "files": [
-    "public/dcl.js",
-    "public/dcl.d.ts"
+    "public/mcn.js",
+    "public/mcn.d.ts"
   ],
   "keywords": [
     "algorithm",
     "spatial-navigation",
     "momentum-compass",
+    "mcn",
     "vector-exploration",
     "embedding-navigation",
     "pca",
@@ -23,8 +24,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/reidevbx/dcl.git"
+    "url": "git+https://github.com/reidevbx/mcn.git"
   },
-  "homepage": "https://reidevbx.github.io/dcl",
+  "homepage": "https://reidevbx.github.io/mcn",
   "author": "reichill"
 }

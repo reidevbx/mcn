@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DCL — 2D 動量羅盤空間導航演算法</title>
+  <title>MCN — 動量羅盤導航演算法</title>
   <meta name="description" content="專為靈感照片與卡牌設計的零死路 8 方向 2D 動量羅盤空間探索演算法。">
-  <meta property="og:title" content="DCL — 2D 動量羅盤空間導航演算法">
+  <meta property="og:title" content="MCN — 動量羅盤導航演算法">
   <meta property="og:description" content="以 2D 動量羅盤探索高維向量空間，支援平滑慣性、視角切換與零死路沿脊滑行。">
   <meta property="og:type" content="website">
   <link rel="alternate" hreflang="en" href="../">
@@ -25,11 +25,11 @@
 
   <section id="intro">
     <div class="wordmark">
-      <span>DCL · 2D 動量羅盤</span>
+      <span>MCN · 動量羅盤導航</span>
       <a class="lang-switch" href="../">EN</a>
     </div>
     <h1>方向即意向<br><span>永不走到死路</span></h1>
-    <p class="tagline">以 8 方向移動驅動的多維空間探索演算法。DCL 將兩條正交 PCA 軸映射到真正的 2D 平面（對角線即兩軸合成），以平滑的 EMA 動量累積軌跡偏好、維持其餘維度連貫性，抵達邊界時自動沿脊滑行。</p>
+    <p class="tagline">以 8 方向移動驅動的多維空間探索演算法。MCN 將兩條正交 PCA 軸映射到真正的 2D 平面（對角線即兩軸合成），以平滑的 EMA 動量累積軌跡偏好、維持其餘維度連貫性，抵達邊界時自動沿脊滑行。</p>
     <div class="rules-grid">
       <div class="rule">
         <div class="rule-num">規則 01</div>
@@ -77,22 +77,22 @@
     </div>
 
     <div id="controls">
-      <button class="ctrl-btn" onclick="resetDCL()">重置</button>
+      <button class="ctrl-btn" onclick="resetMCN()">重置</button>
       <button class="ctrl-btn" onclick="clearHistory()">清除軌跡</button>
       <button class="ctrl-btn" id="lens-btn" onclick="cycleLens()">切換視角</button>
       <label class="ctrl-toggle"><input type="checkbox" id="memory-toggle" onchange="toggleAutoUndo(this.checked)"><span>反方向回退</span></label>
-      <button class="ctrl-btn" id="undo-btn" onclick="undoDCL()" disabled>回退</button>
-      <button class="ctrl-btn" id="redo-btn" onclick="redoDCL()" disabled>重做</button>
+      <button class="ctrl-btn" id="undo-btn" onclick="undoMCN()" disabled>回退</button>
+      <button class="ctrl-btn" id="redo-btn" onclick="redoMCN()" disabled>重做</button>
     </div>
   </section>
 
   <footer id="footer">
-    <span class="footer-text">DCL v1.0</span>
-    <a class="footer-link" href="https://github.com/reidevbx/dcl" target="_blank" rel="noopener">GitHub</a>
+    <span class="footer-text">MCN v1.0</span>
+    <a class="footer-link" href="https://github.com/reidevbx/mcn" target="_blank" rel="noopener">GitHub</a>
     <span class="footer-text" style="color:var(--border2)">160 張視覺卡片 · 2D 動量羅盤 · 零死路</span>
   </footer>
 
-  <script src="../dcl.js"></script>
+  <script src="../mcn.js"></script>
   <script src="../demo.js"></script>
 </body>
 </html>

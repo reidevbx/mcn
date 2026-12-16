@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DCL — 2D Momentum Compass Spatial Navigation</title>
+  <title>MCN — Momentum Compass Navigation</title>
   <meta name="description" content="A zero-dead-end, 8-direction spatial exploration algorithm powered by a 2D Momentum Compass over vector spaces.">
-  <meta property="og:title" content="DCL — 2D Momentum Compass Spatial Navigation">
+  <meta property="og:title" content="MCN — Momentum Compass Navigation">
   <meta property="og:description" content="Explore multidimensional vector spaces in 8 directions with bounded EMA momentum and zero dead ends.">
   <meta property="og:type" content="website">
   <link rel="alternate" hreflang="zh-Hant" href="./zh/">
@@ -25,11 +25,11 @@
 
   <section id="intro">
     <div class="wordmark">
-      <span>DCL · 2D Momentum Compass</span>
+      <span>MCN · Momentum Compass Navigation</span>
       <a class="lang-switch" href="./zh/">中文</a>
     </div>
     <h1>Direction as Intent,<br><span>Zero Dead Ends</span></h1>
-    <p class="tagline">Explore multidimensional spaces by moving in 8 directions. DCL maps 2 orthonormal PCA axes onto a true 2D plane (diagonals blend both axes), accumulates smooth EMA momentum, preserves off-plane cohesion, and surfs boundaries without ever getting stuck.</p>
+    <p class="tagline">Explore multidimensional spaces by moving in 8 directions. MCN maps 2 orthonormal PCA axes onto a true 2D plane (diagonals blend both axes), accumulates smooth EMA momentum, preserves off-plane cohesion, and surfs boundaries without ever getting stuck.</p>
     <div class="rules-grid">
       <div class="rule">
         <div class="rule-num">RULE 01</div>
@@ -77,22 +77,22 @@
     </div>
 
     <div id="controls">
-      <button class="ctrl-btn" onclick="resetDCL()">Reset</button>
+      <button class="ctrl-btn" onclick="resetMCN()">Reset</button>
       <button class="ctrl-btn" onclick="clearHistory()">Clear trail</button>
       <button class="ctrl-btn" id="lens-btn" onclick="cycleLens()">Switch Lens</button>
       <label class="ctrl-toggle"><input type="checkbox" id="memory-toggle" onchange="toggleAutoUndo(this.checked)"><span>Auto-undo</span></label>
-      <button class="ctrl-btn" id="undo-btn" onclick="undoDCL()" disabled>Undo</button>
-      <button class="ctrl-btn" id="redo-btn" onclick="redoDCL()" disabled>Redo</button>
+      <button class="ctrl-btn" id="undo-btn" onclick="undoMCN()" disabled>Undo</button>
+      <button class="ctrl-btn" id="redo-btn" onclick="redoMCN()" disabled>Redo</button>
     </div>
   </section>
 
   <footer id="footer">
-    <span class="footer-text">DCL v1.0</span>
-    <a class="footer-link" href="https://github.com/reidevbx/dcl" target="_blank" rel="noopener">GitHub</a>
+    <span class="footer-text">MCN v1.0</span>
+    <a class="footer-link" href="https://github.com/reidevbx/mcn" target="_blank" rel="noopener">GitHub</a>
     <span class="footer-text" style="color:var(--border2)">160 visual cards · 2D Momentum Compass · zero dead ends</span>
   </footer>
 
-  <script src="dcl.js"></script>
+  <script src="mcn.js"></script>
   <script src="demo.js"></script>
 </body>
 </html>

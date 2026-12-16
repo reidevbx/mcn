@@ -1,5 +1,5 @@
 /**
- * DCL — 2D Momentum Compass Spatial Navigation Engine (v1.0.0)
+ * MCN — Momentum Compass Navigation (v1.0.0)
  *
  * Pure, zero-dependency UMD module with no DOM dependencies.
  * Explores multidimensional card/embedding spaces via 8 compass directions
@@ -8,14 +8,14 @@
  * (zero dead ends), and recency cooldown.
  *
  * Usage:
- *   var engine = DCL.create({
+ *   var engine = MCN.create({
  *     cards: cards,
  *     vectorize: function (card) { return card.vector; }
  *   });
- *   DCL.use(engine, 'memory');
+ *   MCN.use(engine, 'memory');
  *   var result = engine.navigate('rightUp');
  */
-var DCL = (function () {
+var MCN = (function () {
   'use strict';
 
   // 8 canonical directions
@@ -202,23 +202,23 @@ var DCL = (function () {
 
   function orthonormalizePair(pair, width, label) {
     if (!Array.isArray(pair) || pair.length !== 2) {
-      throw new Error('DCL: ' + label + ' must contain exactly 2 axis vectors');
+      throw new Error('MCN: ' + label + ' must contain exactly 2 axis vectors');
     }
     var raw = pair.map(function (axis, idx) {
       if (!Array.isArray(axis) || axis.length !== width) {
-        throw new Error('DCL: ' + label + '[' + idx + '] must have length ' + width);
+        throw new Error('MCN: ' + label + '[' + idx + '] must have length ' + width);
       }
       return axis.map(function (v) {
         if (typeof v !== 'number' || !isFinite(v)) {
-          throw new Error('DCL: ' + label + ' must contain only finite numbers');
+          throw new Error('MCN: ' + label + ' must contain only finite numbers');
         }
         return v;
       });
     });
     var e1 = normalizeVector(raw[0]);
-    if (!e1) throw new Error('DCL: ' + label + '[0] cannot be a zero vector');
+    if (!e1) throw new Error('MCN: ' + label + '[0] cannot be a zero vector');
     var e2 = orthogonalize(raw[1], [e1]);
-    if (!e2) throw new Error('DCL: ' + label + ' axes must be linearly independent');
+    if (!e2) throw new Error('MCN: ' + label + ' axes must be linearly independent');
     return [e1, e2];
   }
 
@@ -245,18 +245,18 @@ var DCL = (function () {
 
   function validateCards(cards) {
     if (!Array.isArray(cards) || cards.length < 2) {
-      throw new Error('DCL: opts.cards must be an array with length >= 2');
+      throw new Error('MCN: opts.cards must be an array with length >= 2');
     }
     var ids = {};
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
-      if (!c || typeof c !== 'object') throw new Error('DCL: opts.cards[' + i + '] must be an object');
+      if (!c || typeof c !== 'object') throw new Error('MCN: opts.cards[' + i + '] must be an object');
       if (c.id === undefined || c.id === null) {
-        throw new Error('DCL: opts.cards[' + i + '] is missing an id');
+        throw new Error('MCN: opts.cards[' + i + '] is missing an id');
       }
       var idKey = '$' + String(c.id);
       if (Object.prototype.hasOwnProperty.call(ids, idKey)) {
-        throw new Error('DCL: duplicate card id "' + c.id + '" (ids must be unique)');
+        throw new Error('MCN: duplicate card id "' + c.id + '" (ids must be unique)');
       }
       ids[idKey] = true;
     }
@@ -267,12 +267,12 @@ var DCL = (function () {
       ? cfg.vectorize
       : function (card) { return card.vector; };
     if (typeof vectorize !== 'function') {
-      throw new Error('DCL: vectorize must be a function');
+      throw new Error('MCN: vectorize must be a function');
     }
 
     var normalization = cfg.normalization == null ? 'center' : cfg.normalization;
     if (normalization !== 'center' && normalization !== 'zscore' && normalization !== 'none') {
-      throw new Error('DCL: normalization must be "center", "zscore", or "none"');
+      throw new Error('MCN: normalization must be "center", "zscore", or "none"');
     }
 
     var count = cards.length;
@@ -281,17 +281,17 @@ var DCL = (function () {
     for (var i = 0; i < count; i++) {
       var vec = vectorize(cards[i]);
       if (!Array.isArray(vec) || vec.length < 2) {
-        throw new Error('DCL: vectorize(cards[' + i + ']) must return an array with at least 2 finite numbers');
+        throw new Error('MCN: vectorize(cards[' + i + ']) must return an array with at least 2 finite numbers');
       }
       if (i === 0) width = vec.length;
       else if (vec.length !== width) {
-        throw new Error('DCL: vectorize must return vectors with a consistent length');
+        throw new Error('MCN: vectorize must return vectors with a consistent length');
       }
       var clean = new Array(width);
       for (var j = 0; j < width; j++) {
         var val = vec[j];
         if (typeof val !== 'number' || !isFinite(val)) {
-          throw new Error('DCL: vectorize must return only finite numbers');
+          throw new Error('MCN: vectorize must return only finite numbers');
         }
         clean[j] = val;
       }
@@ -334,7 +334,7 @@ var DCL = (function () {
     var lenses = [];
     if (cfg.lenses !== undefined) {
       if (!Array.isArray(cfg.lenses) || !cfg.lenses.length) {
-        throw new Error('DCL: lenses must be a non-empty array of [e1, e2] axis pairs');
+        throw new Error('MCN: lenses must be a non-empty array of [e1, e2] axis pairs');
       }
       for (var l = 0; l < cfg.lenses.length; l++) {
         lenses.push(orthonormalizePair(cfg.lenses[l], width, 'lenses[' + l + ']'));
@@ -376,11 +376,11 @@ var DCL = (function () {
 
   function create(opts) {
     if (!opts || typeof opts !== 'object') {
-      throw new Error('DCL: create(opts) requires an options object with opts.cards');
+      throw new Error('MCN: create(opts) requires an options object with opts.cards');
     }
     var nav = opts.navigation || {};
     if (nav.mode !== undefined && nav.mode !== 'compass') {
-      throw new Error('DCL: navigation mode "' + nav.mode + '" is not supported in v1.0 (only 2D Momentum Compass is supported)');
+      throw new Error('MCN: navigation mode "' + nav.mode + '" is not supported in v1.0 (only 2D Momentum Compass is supported)');
     }
 
     validateCards(opts.cards);
@@ -402,24 +402,24 @@ var DCL = (function () {
     var searchKeys = Array.isArray(opts.search) ? opts.search.slice() : [];
     for (var i = 0; i < filterKeys.length; i++) {
       if (typeof filterKeys[i] !== 'string' || !filterKeys[i]) {
-        throw new Error('DCL: filters must contain non-empty field names');
+        throw new Error('MCN: filters must contain non-empty field names');
       }
     }
     for (var i = 0; i < searchKeys.length; i++) {
       if (typeof searchKeys[i] !== 'string' || !searchKeys[i]) {
-        throw new Error('DCL: search must contain non-empty field names');
+        throw new Error('MCN: search must contain non-empty field names');
       }
     }
 
     var selection = pickOpt('selection') || {};
     var strategy = selection.strategy !== undefined ? selection.strategy : pickOpt('strategy');
     if (strategy !== undefined && strategy !== 'weighted' && strategy !== 'uniform') {
-      throw new Error('DCL: strategy must be "weighted" or "uniform"');
+      throw new Error('MCN: strategy must be "weighted" or "uniform"');
     }
     var temperature = selection.temperature != null ? selection.temperature :
       (pickOpt('temperature') != null ? pickOpt('temperature') : 0.35);
     if (typeof temperature !== 'number' || !isFinite(temperature) || temperature <= 0) {
-      throw new Error('DCL: temperature must be a positive finite number');
+      throw new Error('MCN: temperature must be a positive finite number');
     }
 
     var momentumWeight = pickOpt('momentum') == null ? 0.45 : pickOpt('momentum');
@@ -432,25 +432,25 @@ var DCL = (function () {
     var topM = pickOpt('topM') == null ? 16 : pickOpt('topM');
 
     if (typeof momentumWeight !== 'number' || !isFinite(momentumWeight) || momentumWeight < 0 || momentumWeight >= 1) {
-      throw new Error('DCL: momentum must be a finite number in [0, 1)');
+      throw new Error('MCN: momentum must be a finite number in [0, 1)');
     }
     if (typeof decay !== 'number' || !isFinite(decay) || decay < 0 || decay >= 1) {
-      throw new Error('DCL: decay must be a finite number in [0, 1)');
+      throw new Error('MCN: decay must be a finite number in [0, 1)');
     }
     if (typeof cohesion !== 'number' || !isFinite(cohesion) || cohesion < 0) {
-      throw new Error('DCL: cohesion must be a finite number >= 0');
+      throw new Error('MCN: cohesion must be a finite number >= 0');
     }
     if (typeof recentSize !== 'number' || !isFinite(recentSize) || recentSize < 0) {
-      throw new Error('DCL: recentSize must be a finite number >= 0');
+      throw new Error('MCN: recentSize must be a finite number >= 0');
     }
     if (typeof recentPenalty !== 'number' || !isFinite(recentPenalty) || recentPenalty <= 0 || recentPenalty > 1) {
-      throw new Error('DCL: recentPenalty must be a finite number in (0, 1]');
+      throw new Error('MCN: recentPenalty must be a finite number in (0, 1]');
     }
     if (typeof localK !== 'number' || !isFinite(localK) || localK < 1) {
-      throw new Error('DCL: localK must be a finite number >= 1');
+      throw new Error('MCN: localK must be a finite number >= 1');
     }
     if (typeof topM !== 'number' || !isFinite(topM) || topM < 1) {
-      throw new Error('DCL: topM must be a finite number >= 1');
+      throw new Error('MCN: topM must be a finite number >= 1');
     }
     recentSize = Math.floor(recentSize);
     localK = Math.min(Math.floor(localK), cards.length - 1);
@@ -460,7 +460,7 @@ var DCL = (function () {
     if (startIdx === undefined || startIdx === null) {
       startIdx = Math.floor(Math.random() * cards.length);
     } else if (startIdx < 0 || startIdx >= cards.length) {
-      throw new Error('DCL: startIndex out of range (0..' + (cards.length - 1) + ')');
+      throw new Error('MCN: startIndex out of range (0..' + (cards.length - 1) + ')');
     }
 
     var restartListeners = [];
@@ -797,7 +797,7 @@ var DCL = (function () {
     }
 
     function computeMove(dir, targetId, excludeIdMap) {
-      if (DIRS.indexOf(dir) === -1) throw new Error('DCL: unknown direction "' + dir + '"');
+      if (DIRS.indexOf(dir) === -1) throw new Error('MCN: unknown direction "' + dir + '"');
       var curIndex = model.idToIndex['$' + String(state.cur.id)];
       var frame = getFrame(curIndex, state.lensIndex, state.filterMap);
       if (frame.count === 0) return null;
@@ -859,7 +859,7 @@ var DCL = (function () {
       if (typeof lensIndexOrPair === 'number') {
         if (!isFinite(lensIndexOrPair) || Math.floor(lensIndexOrPair) !== lensIndexOrPair ||
             lensIndexOrPair < 0 || lensIndexOrPair >= model.lenses.length) {
-          throw new Error('DCL: lensIndex out of range (0..' + (model.lenses.length - 1) + ')');
+          throw new Error('MCN: lensIndex out of range (0..' + (model.lenses.length - 1) + ')');
         }
         nextIndex = lensIndexOrPair;
       } else {
@@ -908,7 +908,7 @@ var DCL = (function () {
     }
 
     function assertConfiguredKey(key, configured, kind) {
-      if (configured.indexOf(key) === -1) throw new Error('DCL: unknown ' + kind + ' key "' + key + '"');
+      if (configured.indexOf(key) === -1) throw new Error('MCN: unknown ' + kind + ' key "' + key + '"');
     }
 
     function setFilter(key, value) {
@@ -936,9 +936,9 @@ var DCL = (function () {
     }
 
     function jumpTo(query) {
-      if (!query || typeof query !== 'object') throw new Error('DCL: jumpTo(query) requires an object');
+      if (!query || typeof query !== 'object') throw new Error('MCN: jumpTo(query) requires an object');
       var keys = Object.keys(query);
-      if (!keys.length) throw new Error('DCL: jumpTo(query) requires at least one search key');
+      if (!keys.length) throw new Error('MCN: jumpTo(query) requires at least one search key');
       for (var i = 0; i < keys.length; i++) assertConfiguredKey(keys[i], searchKeys, 'search');
       var target = null;
       for (var i = 0; i < cards.length && !target; i++) {
@@ -1019,7 +1019,7 @@ var DCL = (function () {
   }
 
   function use(engine, name, opts) {
-    if (!plugins[name]) throw new Error('DCL: unknown plugin "' + name + '"');
+    if (!plugins[name]) throw new Error('MCN: unknown plugin "' + name + '"');
     var priv = internals[engine._id];
     if (priv) {
       if (!priv.installed) priv.installed = {};
@@ -1249,5 +1249,10 @@ var DCL = (function () {
 
 // UMD export — works in browser (global), CommonJS (require), and ESM (import)
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = DCL;
+  module.exports = MCN;
+  // Let Node ESM detect the named exports declared in mcn.d.ts.
+  module.exports.DIRS = MCN.DIRS;
+  module.exports.create = MCN.create;
+  module.exports.register = MCN.register;
+  module.exports.use = MCN.use;
 }

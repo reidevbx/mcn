@@ -1,4 +1,6 @@
-# DCL — 2D Momentum Compass Navigation Engine
+# MCN — Momentum Compass Navigation
+
+[繁體中文版](README.zh.md)
 
 A zero-dependency, zero-dead-end **8-direction spatial navigation engine** for exploring multidimensional vector spaces — built for inspiration photo walls (CLIP/SigLIP embeddings) and structured card collections (e.g. Pokémon TCG).
 
@@ -12,6 +14,12 @@ Instead of clicking sidebar filters or getting trapped at hard axis boundaries, 
      ↙  ↓  ↘
 ```
 
+## Algorithm history
+
+[DCL](https://github.com/reidevbx/dcl) (Directional Constraint Locking) narrows the candidate pool by intersecting constraints locked during movement. MCN (Momentum Compass Navigation) grew out of testing and refining DCL on real datasets. MCN projects vectors onto a two-dimensional plane and scores candidates using direction and accumulated momentum. The change in mathematics and navigation model led to two independently maintained algorithms.
+
+`@reichill/dcl@1.0.0` already uses the compass engine. To keep that behavior, install `@reichill/mcn` and rename the import and calls from `DCL` to `MCN`. For constraint locking, install `@reichill/dcl@0.10.0`.
+
 ## Highlights
 
 - **True 2D Compass**: Projects vectors onto 2 orthonormal PCA (or custom) axes so diagonals (`↗`, `↖`, `↘`, `↙`) are real 45° blends of the cardinal axes.
@@ -20,23 +28,23 @@ Instead of clicking sidebar filters or getting trapped at hard axis boundaries, 
 - **Scale-Free Across 4D to 512D+**: Normalizes in-plane and orthogonal displacements by local neighborhood medians, and defaults to `normalization: 'center'` to preserve custom feature weights and embedding geometry.
 - **Distinct 8-Slot Previews + Undo/Redo**: Built-in `memory` plugin guarantees 8 distinct surrounding cards in `peekAll()`, preserves exact previews across `undo()`/`redo()`, and lands 100% on the previewed card.
 - **Fast on Large Collections**: Hybrid PCA + shared per-card local frame + integer-indexed top-M selection runs at **~8 ms per swipe on 20,479 real Pokémon TCG cards**.
-- **Zero Dependencies & TypeScript Ready**: Pure UMD bundle (`public/dcl.js`) + bundled TypeScript types (`public/dcl.d.ts`).
+- **Zero Dependencies & TypeScript Ready**: Pure UMD bundle (`public/mcn.js`) + bundled TypeScript types (`public/mcn.d.ts`).
 
 ## Live Demo
 
-Interactive demo: **[reidevbx.github.io/dcl](https://reidevbx.github.io/dcl)** ([繁體中文](https://reidevbx.github.io/dcl/zh/))
+Interactive demo: **[reidevbx.github.io/mcn](https://reidevbx.github.io/mcn)** ([繁體中文](https://reidevbx.github.io/mcn/zh/))
 
 ## Install
 
 ```bash
-npm install @reichill/dcl
+npm install @reichill/mcn
 ```
 
 ```js
-// CommonJS / ESM / Browser global (<script src="https://unpkg.com/@reichill/dcl">)
-import DCL from '@reichill/dcl';
+// CommonJS / ESM / Browser global (<script src="https://unpkg.com/@reichill/mcn">)
+import MCN from '@reichill/mcn';
 
-const engine = DCL.create({
+const base = MCN.create({
   cards,                          // [{ id, vector: [...], name, type, ... }]
   vectorize: card => card.vector, // optional if cards already have .vector (length >= 2)
   normalization: 'center',        // 'center' (default) | 'zscore' | 'none'
@@ -48,14 +56,14 @@ const engine = DCL.create({
 });
 
 // Optional memory plugin: undo/redo + distinct 8-slot peekAll()
-DCL.use(engine, 'memory'); // pass { autoUndo: false } to explore freely on opposite dir
+const engine = MCN.use(base, 'memory'); // pass { autoUndo: false } to explore freely on opposite dir
 
 const previews = engine.peekAll();          // 8 distinct surrounding cards
 const step = engine.navigate('rightUp');    // lands on previews.rightUp.card
+engine.undo();                              // restores cur, momentum, lens, recent & previews
 engine.setLens(1);                          // rotate to next PCA axis pair (e.g. PC3 x PC4)
 engine.setFilter('type', 'Electric');       // restart within filtered subset
 engine.jumpTo({ name: 'Pikachu' });         // exact jump & restart
-engine.undo();                              // restores cur, momentum, lens, recent & previews
 ```
 
 ## Documentation
@@ -72,6 +80,10 @@ npm test
 npx serve public
 # or: python3 -m http.server -d public 8000
 ```
+
+## Deployment
+
+GitHub Actions runs the tests and deploys `public/` to GitHub Pages on pushes to `main`.
 
 ## License
 

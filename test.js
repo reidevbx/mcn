@@ -1,8 +1,8 @@
 /**
- * DCL v1.0.0 — Unified Verification Suite (2D Momentum Compass + Memory Plugin)
+ * MCN v1.0.0 — Unified Verification Suite (2D Momentum Compass + Memory Plugin)
  * Run with: node test.js
  */
-var DCL = require('./public/dcl.js');
+var MCN = require('./public/mcn.js');
 
 var passed = 0;
 var failed = 0;
@@ -46,19 +46,19 @@ function makeGridCards() {
 console.log('\n=== Test 1: Public API & option styles (top-level, default vectorize, navigation wrapper) ===');
 (function () {
   var cards = makeGridCards();
-  assert(Array.isArray(DCL.DIRS) && DCL.DIRS.length === 8, 'DCL.DIRS exposes 8 canonical directions');
-  assert(typeof DCL.create === 'function' && typeof DCL.use === 'function' && typeof DCL.register === 'function',
-    'DCL exports create, use, register');
-  assert(DCL.generateCards === undefined && DCL.getPool === undefined && DCL.getAllMatch === undefined,
+  assert(Array.isArray(MCN.DIRS) && MCN.DIRS.length === 8, 'MCN.DIRS exposes 8 canonical directions');
+  assert(typeof MCN.create === 'function' && typeof MCN.use === 'function' && typeof MCN.register === 'function',
+    'MCN exports create, use, register');
+  assert(MCN.generateCards === undefined && MCN.getPool === undefined && MCN.getAllMatch === undefined,
     'legacy classic exports are removed in v1.0.0');
 
   // Default vectorize reads card.vector automatically
-  var e1 = DCL.create({ cards: cards, startIndex: 24 });
+  var e1 = MCN.create({ cards: cards, startIndex: 24 });
   assert(e1.getState().cur.id === 24, 'default vectorize reads card.vector with zero boilerplate');
   assert(e1._setState === undefined, 'internal _setState is not exposed on public engine');
 
   // Nested navigation: { mode: "compass", ... } remains supported
-  var e2 = DCL.create({
+  var e2 = MCN.create({
     cards: cards,
     startIndex: 24,
     navigation: {
@@ -70,10 +70,10 @@ console.log('\n=== Test 1: Public API & option styles (top-level, default vector
   assert(e2.navigate('right') !== null, 'nested navigation: { mode: "compass" } options work cleanly');
 
   // Idempotent plugin installation
-  DCL.use(e1, 'memory');
+  MCN.use(e1, 'memory');
   var navFn = e1.navigate;
-  DCL.use(e1, 'memory');
-  assert(e1.navigate === navFn, 'DCL.use(engine, "memory") is idempotent');
+  MCN.use(e1, 'memory');
+  assert(e1.navigate === navFn, 'MCN.use(engine, "memory") is idempotent');
 })();
 
 console.log('\n=== Test 2: True 2D compass geometry (8 directions) ===');
@@ -91,9 +91,9 @@ withRandom(0, function () {
   };
 
   var allAligned = true;
-  for (var i = 0; i < DCL.DIRS.length; i++) {
-    var dir = DCL.DIRS[i];
-    var e = DCL.create({
+  for (var i = 0; i < MCN.DIRS.length; i++) {
+    var dir = MCN.DIRS[i];
+    var e = MCN.create({
       cards: cards,
       startIndex: 24,
       axes: [[1, 0], [0, 1]],
@@ -109,7 +109,7 @@ withRandom(0, function () {
   }
   assert(allAligned, 'all 8 directions move into true 2D geometric sectors (diagonals blend x & y)');
 
-  var e0 = DCL.create({ cards: cards, startIndex: 24, axes: [[1, 0], [0, 1]] });
+  var e0 = MCN.create({ cards: cards, startIndex: 24, axes: [[1, 0], [0, 1]] });
   var vd = e0.getVectorData();
   assert(vd !== null && vd.coordinates.length === 2 && vd.lensIndex === 0 && vd.lensCount === 1,
     'getVectorData() defaults to state.cur and returns 2D lens coordinates');
@@ -118,7 +118,7 @@ withRandom(0, function () {
 console.log('\n=== Test 3: Zero dead ends & ridge surfing at extreme boundary ===');
 withRandom(0, function () {
   var cards = makeGridCards();
-  var e = DCL.create({
+  var e = MCN.create({
     cards: cards,
     startIndex: 48, // top-right corner (3, 3)
     axes: [[1, 0], [0, 1]],
@@ -143,7 +143,7 @@ withRandom(0, function () {
 console.log('\n=== Test 4: EMA momentum accumulation, bending & bounded reversal ===');
 withRandom(0, function () {
   var cards = makeGridCards();
-  var e = DCL.create({
+  var e = MCN.create({
     cards: cards,
     startIndex: 24,
     axes: [[1, 0], [0, 1]],
@@ -161,7 +161,7 @@ withRandom(0, function () {
   var back = e.navigate('left');
   assert(back.card.vector[0] < beforeX, 'bounded momentum never overrides an explicit opposite-direction click');
 
-  var eFresh = DCL.create({
+  var eFresh = MCN.create({
     cards: cards,
     startIndex: 24,
     axes: [[1, 0], [0, 1]],
@@ -171,7 +171,7 @@ withRandom(0, function () {
   });
   var freshUp = eFresh.navigate('up');
 
-  var eBias = DCL.create({
+  var eBias = MCN.create({
     cards: cards,
     startIndex: 21,
     axes: [[1, 0], [0, 1]],
@@ -200,7 +200,7 @@ withRandom(0, function () {
       }
     }
   }
-  var e = DCL.create({
+  var e = MCN.create({
     cards: cards,
     startIndex: 12,
     axes: [[1, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0]],
@@ -220,9 +220,9 @@ console.log('\n=== Test 6: Default center normalization preserves custom feature
   for (var i = 0; i < 60; i++) {
     cards.push({ id: i, vector: [(rand() - 0.5) * 20, (rand() - 0.5) * 10, i === 0 ? 0.05 : 0] });
   }
-  var eCenter = DCL.create({ cards: cards, startIndex: 0 });
-  var eZscore = DCL.create({ cards: cards, startIndex: 0, normalization: 'zscore' });
-  var eNone   = DCL.create({ cards: cards, startIndex: 0, normalization: 'none' });
+  var eCenter = MCN.create({ cards: cards, startIndex: 0 });
+  var eZscore = MCN.create({ cards: cards, startIndex: 0, normalization: 'zscore' });
+  var eNone   = MCN.create({ cards: cards, startIndex: 0, normalization: 'none' });
 
   assert(Math.abs(eCenter.getVectorData(0).vector[2]) < 0.1, 'default "center" preserves tiny feature weight');
   assert(Math.abs(eZscore.getVectorData(0).vector[2]) > 5, 'opt-in "zscore" scales rare indicator up');
@@ -232,8 +232,8 @@ console.log('\n=== Test 6: Default center normalization preserves custom feature
 console.log('\n=== Test 7: Distinct 8-slot peekAll() & peek->navigate consistency ===');
 withRandom(0.2, function () {
   var cards = makeGridCards();
-  var e = DCL.create({ cards: cards, startIndex: 24, axes: [[1, 0], [0, 1]] });
-  DCL.use(e, 'memory');
+  var e = MCN.create({ cards: cards, startIndex: 24, axes: [[1, 0], [0, 1]] });
+  MCN.use(e, 'memory');
 
   var before = JSON.stringify(e.getState());
   var peeks = e.peekAll();
@@ -243,8 +243,8 @@ withRandom(0.2, function () {
   var seen = {};
   var curId = e.getState().cur.id;
   var allValid = true;
-  for (var i = 0; i < DCL.DIRS.length; i++) {
-    var d = DCL.DIRS[i];
+  for (var i = 0; i < MCN.DIRS.length; i++) {
+    var d = MCN.DIRS[i];
     var p = peeks[d];
     if (!p || !p.card || p.card.id === curId) allValid = false;
     else seen[p.card.id] = true;
@@ -267,8 +267,8 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   }
 
   // 8a: Full state + peek cache preservation with autoUndo: true
-  var e = DCL.create({ cards: cards, startIndex: 0, temperature: 0.6 });
-  DCL.use(e, 'memory');
+  var e = MCN.create({ cards: cards, startIndex: 0, temperature: 0.6 });
+  MCN.use(e, 'memory');
 
   var s0 = e.getState();
   var peekA0 = e.peekAll();
@@ -285,7 +285,7 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   assert(backA.undone === true && backA.card.id === s0.cur.id, 'opposite direction triggers undo back to A');
   assert(e.getState().momentum[0] === 0 && e.getState().momentum[1] === 0, 'undo restores initial zero momentum');
   var peekA1 = e.peekAll();
-  assert(DCL.DIRS.every(function (d) { return peekA1[d].card.id === peekA0Fresh[d].card.id; }),
+  assert(MCN.DIRS.every(function (d) { return peekA1[d].card.id === peekA0Fresh[d].card.id; }),
     'after undo to A, all 8 preview cards match pre-leave A identically');
   assert(peekA1.right.type === 'redo', 'undone direction right has type redo');
 
@@ -293,7 +293,7 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   assert(backB.redone === true && backB.card.id === resB.card.id, 'redo returns to B');
   assert(JSON.stringify(e.getState().momentum) === JSON.stringify(sB.momentum), 'redo restores exact momentum');
   var peekB1 = e.peekAll();
-  assert(DCL.DIRS.every(function (d) { return peekB1[d].card.id === peekB0[d].card.id; }),
+  assert(MCN.DIRS.every(function (d) { return peekB1[d].card.id === peekB0[d].card.id; }),
     'after redo to B, all 8 preview cards match pre-undo B identically');
   assert(peekB1.left.type === 'undo', 'after redo to B, opposite direction left has type undo');
 
@@ -303,7 +303,7 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   e.peekAll();
   e.undo();
   e.undo();
-  assert(DCL.DIRS.every(function (d) { return e.peekAll()[d].card.id === peekA0Fresh[d].card.id; }),
+  assert(MCN.DIRS.every(function (d) { return e.peekAll()[d].card.id === peekA0Fresh[d].card.id; }),
     'multi-step undo back to A still preserves all 8 original preview cards');
   e.redo();
   var peekB2 = e.peekAll();
@@ -317,16 +317,16 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   });
 
   // 8b: Unpeeked node restores cleanly and rebuilds on next peekAll
-  var eUnpeeked = DCL.create({ cards: cards, startIndex: 0 });
-  DCL.use(eUnpeeked, 'memory');
+  var eUnpeeked = MCN.create({ cards: cards, startIndex: 0 });
+  MCN.use(eUnpeeked, 'memory');
   eUnpeeked.navigate('right');
   eUnpeeked.undo();
   assert(eUnpeeked.peekAll().right.type === 'redo' && eUnpeeked.peekAll().up.type === 'navigate',
     'unpeeked node rebuilds peekAll cleanly after undo');
 
   // 8c: autoUndo: false
-  var eNoAuto = DCL.create({ cards: cards, startIndex: 0, temperature: 0.6 });
-  DCL.use(eNoAuto, 'memory', { autoUndo: false });
+  var eNoAuto = MCN.create({ cards: cards, startIndex: 0, temperature: 0.6 });
+  MCN.use(eNoAuto, 'memory', { autoUndo: false });
   var naPeekA = eNoAuto.peekAll();
   var naB = eNoAuto.navigate('right');
   var opp = eNoAuto.navigate('left');
@@ -334,7 +334,7 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   eNoAuto.undo();
   eNoAuto.undo(); // back to A
   var naPeekA2 = eNoAuto.peekAll();
-  assert(DCL.DIRS.every(function (d) {
+  assert(MCN.DIRS.every(function (d) {
     return naPeekA2[d].card.id === naPeekA[d].card.id && naPeekA2[d].type === 'navigate';
   }), 'autoUndo:false restores all 8 preview cards as navigate after undo');
   withRandom(0.999999, function () {
@@ -345,8 +345,8 @@ console.log('\n=== Test 8: Memory undo/redo, peek cache preservation, overflow &
   assert(eNoAuto.navigate('right').card.id === naB.card.id, 'autoUndo:false keeps original right card B after undo');
 
   // 8d: Stack overflow (maxSize = 50) keeps undoStack & dirStack synced
-  var eOver = DCL.create({ cards: cards, startIndex: 0 });
-  DCL.use(eOver, 'memory');
+  var eOver = MCN.create({ cards: cards, startIndex: 0 });
+  MCN.use(eOver, 'memory');
   for (var step = 0; step < 65; step++) eOver.navigate('right');
   var undoCount = 0;
   while (eOver.canUndo()) {
@@ -367,8 +367,8 @@ console.log('\n=== Test 9: Lens switching (PCA pairs & custom axes) ===');
       vector: [rand() * 10, rand() * 6, rand() * 3, rand() * 1.5, rand() * 0.8, rand() * 0.4]
     });
   }
-  var e = DCL.create({ cards: cards, startIndex: 0 });
-  DCL.use(e, 'memory');
+  var e = MCN.create({ cards: cards, startIndex: 0 });
+  MCN.use(e, 'memory');
 
   assert(e.getState().lensCount === 3, '6D vectors automatically produce 3 PCA lenses (PC1-2, PC3-4, PC5-6)');
   e.peekAll();
@@ -391,8 +391,8 @@ withRandom(0, function () {
     { id: 2, name: 'Zapdos', type: 'Electric', vector: [0.9, 0.8, 0.5] },
     { id: 3, name: 'Squirtle', type: 'Water', vector: [0.1, 0.1, 0.9] }
   ];
-  var e = DCL.create({ cards: cards, startIndex: 0, filters: ['type'], search: ['name'] });
-  DCL.use(e, 'memory');
+  var e = MCN.create({ cards: cards, startIndex: 0, filters: ['type'], search: ['name'] });
+  MCN.use(e, 'memory');
 
   var solo = e.setFilter('type', 'Water');
   assert(solo !== null && solo.cur.name === 'Squirtle', 'filter to single matching card succeeds');
@@ -424,11 +424,11 @@ withRandom(0, function () {
 
 console.log('\n=== Test 11: Degenerate data (2 cards, duplicates, rank-0, 256D CLIP embeddings) ===');
 (function () {
-  var tiny = DCL.create({
+  var tiny = MCN.create({
     cards: [{ id: 'a', vector: [0, 0] }, { id: 'b', vector: [1, 1] }],
     startIndex: 0
   });
-  DCL.use(tiny, 'memory');
+  MCN.use(tiny, 'memory');
   var tp = tiny.peekAll();
   assert(tp.right && tp.right.card.id === 'b' && tp.up && tp.up.card.id === 'b',
     '2-card dataset fills all peekAll slots cleanly without null');
@@ -438,14 +438,14 @@ console.log('\n=== Test 11: Degenerate data (2 cards, duplicates, rank-0, 256D C
   for (var i = 0; i < 30; i++) dupCards.push({ id: i, vector: [0.2, 0.2, 0.2] });
   dupCards.push({ id: 30, vector: [0.6, 0.2, 0.2] });
   dupCards.push({ id: 31, vector: [0.2, 0.6, 0.2] });
-  var dupEng = DCL.create({ cards: dupCards, startIndex: 0, axes: [[1, 0, 0], [0, 1, 0]], temperature: 0.05 });
+  var dupEng = MCN.create({ cards: dupCards, startIndex: 0, axes: [[1, 0, 0], [0, 1, 0]], temperature: 0.05 });
   withRandom(0, function () {
     assert(dupEng.navigate('right').card.id === 30, 'breaks out of 30-card identical-vector cluster');
   });
 
   var allSame = [];
   for (var i = 0; i < 10; i++) allSame.push({ id: i, vector: [1, 1, 1] });
-  var sameEng = DCL.create({ cards: allSame, startIndex: 0 });
+  var sameEng = MCN.create({ cards: allSame, startIndex: 0 });
   var sameMove = sameEng.navigate('up');
   assert(sameMove !== null && sameMove.card.id !== 0, 'rank-0 all-identical dataset still navigates without NaN or null');
 
@@ -464,8 +464,8 @@ console.log('\n=== Test 11: Degenerate data (2 cards, duplicates, rank-0, 256D C
     clipCards.push({ id: i, vector: v });
   }
   var t0 = Date.now();
-  var clipEng = DCL.create({ cards: clipCards, startIndex: 0 });
-  DCL.use(clipEng, 'memory');
+  var clipEng = MCN.create({ cards: clipCards, startIndex: 0 });
+  MCN.use(clipEng, 'memory');
   var initMs = Date.now() - t0;
   var t1 = Date.now();
   var clipPeeks = clipEng.peekAll();
@@ -480,8 +480,8 @@ console.log('\n=== Test 12: Deterministic PCA & strict input validation ===');
   var rand = makePrng(123);
   var cards = [];
   for (var i = 0; i < 30; i++) cards.push({ id: i, vector: [rand(), rand(), rand(), rand()] });
-  var a = DCL.create({ cards: cards, startIndex: 0 });
-  var b = DCL.create({ cards: cards, startIndex: 0 });
+  var a = MCN.create({ cards: cards, startIndex: 0 });
+  var b = MCN.create({ cards: cards, startIndex: 0 });
   var deterministic = cards.every(function (c) {
     return JSON.stringify(a.getVectorData(c).coordinates) === JSON.stringify(b.getVectorData(c).coordinates);
   });
@@ -490,16 +490,16 @@ console.log('\n=== Test 12: Deterministic PCA & strict input validation ===');
   function throws(fn) {
     try { fn(); return false; } catch (err) { return true; }
   }
-  assert(throws(function () { DCL.create(); }), 'rejects missing opts');
-  assert(throws(function () { DCL.create({ cards: [{ id: 0, vector: [1, 2] }] }); }), 'rejects cards.length < 2');
-  assert(throws(function () { DCL.create({ cards: [{ id: 0, vector: [1, 2] }, { id: 0, vector: [3, 4] }] }); }), 'rejects duplicate card ids');
-  assert(throws(function () { DCL.create({ cards: [{ id: 0 }, { id: 1 }] }); }), 'rejects missing card.vector when no vectorize provided');
-  assert(throws(function () { DCL.create({ cards: [{ id: 0, vector: [1] }, { id: 1, vector: [2] }] }); }), 'rejects vector length < 2');
-  assert(throws(function () { DCL.create({ cards: [{ id: 0, vector: [1, NaN] }, { id: 1, vector: [2, 3] }] }); }), 'rejects non-finite vector values');
-  assert(throws(function () { DCL.create({ cards: cards, navigation: { mode: 'classic' } }); }), 'rejects removed classic mode');
-  assert(throws(function () { DCL.create({ cards: cards, navigation: { mode: 'vector' } }); }), 'rejects removed vector mode');
-  assert(throws(function () { DCL.create({ cards: cards, momentum: 1 }); }), 'rejects momentum >= 1');
-  assert(throws(function () { DCL.create({ cards: cards, axes: [[1, 0, 0, 0], [2, 0, 0, 0]] }); }), 'rejects collinear custom axes');
+  assert(throws(function () { MCN.create(); }), 'rejects missing opts');
+  assert(throws(function () { MCN.create({ cards: [{ id: 0, vector: [1, 2] }] }); }), 'rejects cards.length < 2');
+  assert(throws(function () { MCN.create({ cards: [{ id: 0, vector: [1, 2] }, { id: 0, vector: [3, 4] }] }); }), 'rejects duplicate card ids');
+  assert(throws(function () { MCN.create({ cards: [{ id: 0 }, { id: 1 }] }); }), 'rejects missing card.vector when no vectorize provided');
+  assert(throws(function () { MCN.create({ cards: [{ id: 0, vector: [1] }, { id: 1, vector: [2] }] }); }), 'rejects vector length < 2');
+  assert(throws(function () { MCN.create({ cards: [{ id: 0, vector: [1, NaN] }, { id: 1, vector: [2, 3] }] }); }), 'rejects non-finite vector values');
+  assert(throws(function () { MCN.create({ cards: cards, navigation: { mode: 'classic' } }); }), 'rejects removed classic mode');
+  assert(throws(function () { MCN.create({ cards: cards, navigation: { mode: 'vector' } }); }), 'rejects removed vector mode');
+  assert(throws(function () { MCN.create({ cards: cards, momentum: 1 }); }), 'rejects momentum >= 1');
+  assert(throws(function () { MCN.create({ cards: cards, axes: [[1, 0, 0, 0], [2, 0, 0, 0]] }); }), 'rejects collinear custom axes');
   assert(throws(function () { a.setLens(99); }), 'rejects out-of-range lensIndex');
   assert(throws(function () { a.navigate('bogus'); }), 'rejects unknown direction');
   assert(throws(function () { a.navigate('__proto__'); }), 'rejects __proto__ direction');

@@ -1,12 +1,16 @@
-# DCL Algorithm Specification (v1.0.0)
+# MCN Algorithm Specification (v1.0.0)
 
-**2D Momentum Compass Spatial Navigation**
+**Momentum Compass Navigation**
 
 ---
 
+## Algorithm history
+
+[DCL](https://github.com/reidevbx/dcl) (Directional Constraint Locking) narrows the candidate pool by intersecting constraints locked during movement. MCN (Momentum Compass Navigation) grew out of testing and refining DCL on real datasets. MCN projects vectors onto a two-dimensional plane and scores candidates using direction and accumulated momentum. The change in mathematics and navigation model led to two independently maintained algorithms.
+
 ## 1. Overview
 
-DCL is a zero-dependency, zero-dead-end **8-direction spatial navigation engine** for exploring multidimensional vector spaces — such as photo inspiration walls (CLIP/SigLIP embeddings) and structured card collections (e.g. Pokémon TCG).
+MCN is a zero-dependency, zero-dead-end **8-direction spatial navigation engine** for exploring multidimensional vector spaces — such as photo inspiration walls (CLIP/SigLIP embeddings) and structured card collections (e.g. Pokémon TCG).
 
 Each item vector is projected onto a 2D navigation **Lens** spanned by two orthonormal axes $(e_1, e_2)$. The 8 directions correspond to true 45° unit vectors in that plane. User movement accumulates into a bounded **EMA momentum** vector while a **dimensionless target cost** balances directional progress against off-plane similarity.
 
@@ -74,7 +78,7 @@ $$P(j) \propto \exp\left(-\frac{\text{cost}(j) - \min \text{cost}}{\tau}\right)$
 
 ## 4. API Summary
 
-### `DCL.create(opts)`
+### `MCN.create(opts)`
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -104,7 +108,7 @@ $$P(j) \propto \exp\left(-\frac{\text{cost}(j) - \min \text{cost}}{\tau}\right)$
 - `engine.setLens(indexOrPair)` → switches 2D lens, resets momentum, invalidates peek cache
 - `engine.getVectorData(cardOrId?)` → `{ vector, coordinates: [x, y], lensIndex, lensCount }` (defaults to `state.cur`)
 - `engine.setFilter(key, val)` / `engine.clearFilter(key?)` / `engine.jumpTo(query)` / `engine.reset()`
-- `DCL.use(engine, 'memory', { autoUndo?: boolean })` → adds `undo()`, `redo()`, `canUndo()`, `canRedo()`, `peek(dir)`, `peekAll()` (max 50 steps; `autoUndo` defaults to `true`)
+- `MCN.use(engine, 'memory', { autoUndo?: boolean })` → adds `undo()`, `redo()`, `canUndo()`, `canRedo()`, `peek(dir)`, `peekAll()` (max 50 steps; `autoUndo` defaults to `true`)
 
 ---
 

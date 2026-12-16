@@ -103,11 +103,11 @@ export function register(name: string, installer: (engine: Engine<any>, priv: Re
 export function use<T extends CardBase = CardBase>(engine: Engine<T>, name: 'memory', opts?: MemoryPluginOptions): MemoryEngine<T>;
 export function use<T extends CardBase = CardBase>(engine: Engine<T>, name: string, opts?: Record<string, unknown>): Engine<T>;
 
-declare const DCL: {
+declare const MCN: {
   DIRS: typeof DIRS;
   create: typeof create;
   register: typeof register;
   use: typeof use;
 };
 
-export default DCL;
+export default MCN;
