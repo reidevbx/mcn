@@ -428,6 +428,70 @@ console.log('\n=== Test 18: adjacent-card decorrelation ===');
 })();
 
 // ============================================================
+// Test 19: Peek cache preservation across undo/redo (classic mode)
+// ============================================================
+console.log('\n=== Test 19: Peek cache preservation across undo/redo ===');
+(function () {
+  var e = DCL.create({ cardCount: 120, seed: 2025, startIndex: 0 });
+  DCL.use(e, 'memory');
+
+  // At A: snapshot peekAll before moving right to B
+  var peekA_before = e.peekAll();
+  var resB = e.navigate('right');
+  assert(resB.card.id === peekA_before.right.card.id, 'A->B lands on previewed card');
+
+  // At B: snapshot peekAll, then undo back to A (via opposite dir 'left')
+  var peekB_before = e.peekAll();
+  var backA = e.navigate('left');
+  assert(backA.undone === true && backA.card.id === 0, 'opposite direction triggers undo back to A');
+
+  var peekA_afterUndo = e.peekAll();
+  var allAIdentical = DCL.DIRS.every(function (d) {
+    return peekA_afterUndo[d].card.id === peekA_before[d].card.id;
+  });
+  assert(allAIdentical, 'after undo to A, all 8 peekAll cards match pre-leave A exactly');
+  assert(peekA_afterUndo.right.type === 'redo', 'undone direction type is updated to redo');
+  assert(peekA_afterUndo.up.type === 'navigate', 'other direction stays navigate');
+
+  // Redo back to B (via 'right') and verify B's 8 previews are preserved
+  var backB = e.navigate('right');
+  assert(backB.redone === true && backB.card.id === resB.card.id, 'redo returns to B');
+  var peekB_afterRedo = e.peekAll();
+  var allBIdentical = DCL.DIRS.every(function (d) {
+    return peekB_afterRedo[d].card.id === peekB_before[d].card.id;
+  });
+  assert(allBIdentical, 'after redo to B, all 8 peekAll cards match pre-undo B exactly');
+  assert(peekB_afterRedo.left.type === 'undo', 'after redo to B, opposite direction is undo');
+
+  // Multi-step A -> B -> C -> undo -> undo -> redo -> branch to new direction
+  var resC = e.navigate('up');
+  assert(resC.card.id === peekB_afterRedo.up.card.id, 'B->C after redo lands on exact previewed card');
+  e.peekAll();
+  e.undo(); // back to B
+  var peekB_mid = e.peekAll();
+  assert(peekB_mid.up.type === 'redo' && peekB_mid.left.type === 'undo',
+    'mid-chain undo to B syncs both undo and redo dirHints');
+  e.undo(); // back to A
+  e.redo(); // back to B (with C still on redoStack)
+  var peekB_re = e.peekAll();
+  assert(peekB_re.up.type === 'redo' && peekB_re.up.card.id === resC.card.id,
+    'redo to B preserves deeper redo hint for C');
+  var branchTarget = peekB_re.down.card.id;
+  var branchRes = e.navigate('down');
+  assert(branchRes.card.id === branchTarget,
+    'branching to another direction after undo/redo lands 100% on peekAll card');
+
+  // Verify unpeeked node restores cleanly as null and rebuilds on next peekAll
+  var e2 = DCL.create({ cardCount: 100, seed: 77, startIndex: 0 });
+  DCL.use(e2, 'memory');
+  e2.navigate('right'); // A was never peeked before leaving
+  e2.undo();            // back to A with saved peek === null
+  var rebuilt = e2.peekAll();
+  assert(rebuilt.right.type === 'redo' && rebuilt.up.type === 'navigate',
+    'unpeeked node rebuilds peekAll cleanly after undo');
+})();
+
+// ============================================================
 // Summary
 // ============================================================
 console.log('\n' + '='.repeat(50));

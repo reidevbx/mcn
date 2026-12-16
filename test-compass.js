@@ -532,6 +532,102 @@ console.log('\n=== Compass Test 11: deterministic PCA & input validation ===');
   }), 'rejects unknown direction');
 })();
 
+console.log('\n=== Compass Test 12: peek cache preservation across undo/redo (autoUndo true & false) ===');
+(function () {
+  var rand = makePrng(31415);
+  var cards = [];
+  for (var i = 0; i < 80; i++) {
+    cards.push({ id: i, vector: [rand(), rand(), rand(), rand()] });
+  }
+
+  // Case A: autoUndo: true (default) — test A -> B -> undo -> A -> navigate(other) & redo -> B -> navigate(other)
+  var e = DCL.create({
+    cards: cards,
+    startIndex: 0,
+    navigation: { mode: 'compass', vectorize: function (c) { return c.vector; }, temperature: 0.6 }
+  });
+  DCL.use(e, 'memory');
+
+  var peekA0 = e.peekAll();
+  // Mutate returned peekAll object to ensure cache isolation
+  peekA0.up.type = 'MUTATED';
+  var peekA0Fresh = e.peekAll();
+  assert(peekA0Fresh.up.type === 'navigate', 'mutating peekAll() output does not pollute internal cache');
+
+  var resB = e.navigate('right');
+  assert(resB.card.id === peekA0Fresh.right.card.id, 'A->B lands on previewed card');
+  var peekB0 = e.peekAll();
+
+  // Undo to A (via opposite direction 'left')
+  var backA = e.navigate('left');
+  assert(backA.undone === true && backA.card.id === 0, 'undo returns to A');
+  var peekA1 = e.peekAll();
+  var allSameA = DCL.DIRS.every(function (d) { return peekA1[d].card.id === peekA0Fresh[d].card.id; });
+  assert(allSameA, 'after undo to A, all 8 compass preview cards are preserved identically');
+  assert(peekA1.right.type === 'redo', 'undone direction right has type redo at A');
+
+  // Redo to B (via 'right')
+  var backB = e.navigate('right');
+  assert(backB.redone === true && backB.card.id === resB.card.id, 'redo returns to B');
+  var peekB1 = e.peekAll();
+  var allSameB = DCL.DIRS.every(function (d) { return peekB1[d].card.id === peekB0[d].card.id; });
+  assert(allSameB, 'after redo to B, all 8 compass preview cards are preserved identically');
+  assert(peekB1.left.type === 'undo', 'after redo to B, opposite direction left has type undo');
+
+  // Multi-step A -> B -> C -> undo -> undo -> redo -> branch to new direction (with different RNG!)
+  var resC = e.navigate('up');
+  assert(resC.card.id === peekB1.up.card.id, 'B->C lands on previewed card');
+  e.peekAll();
+  e.undo(); // back to B
+  e.undo(); // back to A
+  var peekA2 = e.peekAll();
+  assert(DCL.DIRS.every(function (d) { return peekA2[d].card.id === peekA0Fresh[d].card.id; }),
+    'multi-step undo back to A still preserves all 8 original preview cards');
+  e.redo(); // back to B (C remains on redoStack)
+  var peekB2 = e.peekAll();
+  assert(peekB2.up.type === 'redo' && peekB2.up.card.id === resC.card.id,
+    'redo back to B keeps C as redo target');
+  var expectedBranchId = peekB2.rightDown.card.id;
+  // Force Math.random to an extreme value to prove peekCache targetId is truly used (not re-sampled)
+  withRandom(0.999999, function () {
+    var branch = e.navigate('rightDown');
+    assert(branch.card.id === expectedBranchId,
+      'branching to rightDown after undo/redo lands 100% on peekAll card despite extreme RNG');
+  });
+
+  // Case B: autoUndo: false — undo/redo still restores all 8 cards & peekCache IDs
+  var eNoAuto = DCL.create({
+    cards: cards,
+    startIndex: 0,
+    navigation: { mode: 'compass', vectorize: function (c) { return c.vector; }, temperature: 0.6 }
+  });
+  DCL.use(eNoAuto, 'memory', { autoUndo: false });
+  var naPeekA = eNoAuto.peekAll();
+  var naB = eNoAuto.navigate('right');
+  var naPeekB = eNoAuto.peekAll();
+  eNoAuto.undo();
+  var naPeekA_after = eNoAuto.peekAll();
+  assert(DCL.DIRS.every(function (d) {
+    return naPeekA_after[d].card.id === naPeekA[d].card.id && naPeekA_after[d].type === 'navigate';
+  }), 'autoUndo:false restores all 8 cards as navigate after undo');
+  withRandom(0.999999, function () {
+    var moved = eNoAuto.navigate('leftUp');
+    assert(moved.card.id === naPeekA_after.leftUp.card.id,
+      'autoUndo:false navigates to exact restored preview card after undo');
+  });
+  eNoAuto.undo(); // back to A
+  var backToB = eNoAuto.navigate('right');
+  assert(backToB.card.id === naB.card.id,
+    'autoUndo:false preserves original right preview card B as forward target after undo');
+
+  // Case C: setLens after undo invalidates restored preview cache cleanly
+  eNoAuto.setLens(1);
+  assert(eNoAuto.getState().lensIndex === 1, 'setLens after undo updates lensIndex');
+  assert(eNoAuto.peekAll().up.card.id !== eNoAuto.getState().cur.id,
+    'peekAll rebuilds cleanly after setLens');
+  assert(naPeekB.up !== null, 'precondition: B had valid previews');
+})();
+
 console.log('\n' + '='.repeat(50));
 console.log('Results: ' + passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);

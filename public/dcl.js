@@ -1589,8 +1589,8 @@ var DCL = (function () {
   register('memory', function (engine, priv, pluginOpts) {
     pluginOpts = pluginOpts || {};
     var autoUndo = pluginOpts.autoUndo !== false;
-    var undoStack = [];   // each entry: { state, dir }
-    var redoStack = [];   // each entry: { state, dir }
+    var undoStack = [];   // each entry: { state, dir, peek }
+    var redoStack = [];   // each entry: { state, dir, peek }
     var dirStack  = [];   // path of directions taken, enables full backtracking
     var maxSize = UNDO_MAX;
 
@@ -1614,6 +1614,60 @@ var DCL = (function () {
         lensIndex: snap.lensIndex,
         _recent: snap._recent ? snap._recent.slice() : undefined
       });
+    }
+
+    // Return an isolated copy of a peek entry so callers can't pollute the cache.
+    function cloneEntry(e) { return e ? { card: e.card, type: e.type } : e; }
+
+    function clonePeekMap(map) {
+      var copy = {};
+      for (var i = 0; i < DIRS.length; i++) {
+        var d = DIRS[i];
+        copy[d] = cloneEntry(map[d]);
+      }
+      return copy;
+    }
+
+    function snapshotPeek() {
+      if (!peekAllCache) return null;
+      return {
+        cache: assign({}, peekCache),
+        all: clonePeekMap(peekAllCache)
+      };
+    }
+
+    function restorePeek(saved) {
+      if (!saved) {
+        invalidateCache();
+        return;
+      }
+      var nextCache = assign({}, saved.cache);
+      var nextAll = clonePeekMap(saved.all);
+      for (var i = 0; i < DIRS.length; i++) {
+        var d = DIRS[i];
+        var hint = dirHint(d);
+        if (hint === 'undo') {
+          nextAll[d] = { card: undoStack[undoStack.length - 1].state.cur, type: 'undo' };
+          delete nextCache[d];
+        } else if (hint === 'redo') {
+          nextAll[d] = { card: redoStack[redoStack.length - 1].state.cur, type: 'redo' };
+          delete nextCache[d];
+        } else if (nextAll[d]) {
+          if (nextAll[d].type === 'redo') {
+            // Previously undone forward target is still a valid forward target from this state.
+            nextAll[d] = { card: nextAll[d].card, type: 'navigate' };
+            nextCache[d] = nextAll[d].card.id;
+          } else if (nextAll[d].type === 'undo') {
+            // Stale undo entry (e.g. parent entry evicted after maxSize overflow): rebuild cleanly.
+            invalidateCache();
+            return;
+          } else if (nextAll[d].type === 'navigate' && nextAll[d].card) {
+            nextCache[d] = nextAll[d].card.id;
+          }
+        }
+      }
+      peekCache = nextCache;
+      peekAllCache = nextAll;
     }
 
     function resultFromState(flags) {
@@ -1671,15 +1725,16 @@ var DCL = (function () {
 
     engine.navigate = function (dir) {
       var hint = dirHint(dir);
-      if (hint === 'undo') { invalidateCache(); return engine.undo(); }
-      if (hint === 'redo') { invalidateCache(); return engine.redo(); }
+      if (hint === 'undo') return engine.undo();
+      if (hint === 'redo') return engine.redo();
 
       var snap = snapshot();
+      var prevPeek = snapshotPeek();
       var targetId = peekCache[dir];
-      invalidateCache();
       var result = _navigate.call(engine, dir, targetId);
       if (result) {
-        undoStack.push({ state: snap, dir: dir });
+        invalidateCache();
+        undoStack.push({ state: snap, dir: dir, peek: prevPeek });
         if (undoStack.length > maxSize) {
           undoStack.shift();
           dirStack.shift();
@@ -1699,29 +1754,28 @@ var DCL = (function () {
 
     engine.undo = function () {
       if (!undoStack.length) return null;
-      invalidateCache();
+      var curPeek = snapshotPeek();
       var entry = undoStack.pop();
-      redoStack.push({ state: snapshot(), dir: entry.dir });
+      redoStack.push({ state: snapshot(), dir: entry.dir, peek: curPeek });
       restore(entry.state);
       dirStack.pop();
+      restorePeek(entry.peek);
       return resultFromState({ undone: true, redone: false });
     };
 
     engine.redo = function () {
       if (!redoStack.length) return null;
-      invalidateCache();
+      var curPeek = snapshotPeek();
       var entry = redoStack.pop();
-      undoStack.push({ state: snapshot(), dir: entry.dir });
+      undoStack.push({ state: snapshot(), dir: entry.dir, peek: curPeek });
       restore(entry.state);
       dirStack.push(entry.dir);
+      restorePeek(entry.peek);
       return resultFromState({ undone: false, redone: true });
     };
 
     engine.canUndo = function () { return undoStack.length > 0; };
     engine.canRedo = function () { return redoStack.length > 0; };
-
-    // Return an isolated copy of a peek entry so callers can't pollute the cache.
-    function cloneEntry(e) { return e ? { card: e.card, type: e.type } : e; }
 
     function buildPeekAll() {
       var out = {};

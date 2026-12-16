@@ -205,6 +205,45 @@ console.log('\n=== Vector Test 11: validation ===');
   assert(threw, 'non-finite vector values are rejected');
 })();
 
+console.log('\n=== Vector Test 12: peek cache preserved across undo/redo ===');
+(function () {
+  var e = createVectorEngine();
+  DCL.use(e, 'memory');
+
+  var peekA_before = e.peekAll();
+  var b = e.navigate('up');
+  assert(b !== null && b.card.id === peekA_before.up.card.id, 'A->B lands on previewed vector card');
+
+  var peekB_before = e.peekAll();
+  var backA = e.undo();
+  assert(backA !== null && backA.card.id === 0, 'undo returns to A');
+  var peekA_after = e.peekAll();
+  var sameA = DCL.DIRS.every(function (d) {
+    var x = peekA_before[d];
+    var y = peekA_after[d];
+    return (!x && !y) || (x && y && x.card.id === y.card.id);
+  });
+  assert(sameA, 'vector undo to A restores exact 8-direction previews');
+  assert(peekA_after.up && peekA_after.up.type === 'redo', 'undone vector direction becomes redo');
+
+  // Redo to B and branch along another available direction
+  var backB = e.redo();
+  assert(backB !== null && backB.card.id === b.card.id, 'redo returns to B');
+  var peekB_after = e.peekAll();
+  var sameB = DCL.DIRS.every(function (d) {
+    var x = peekB_before[d];
+    var y = peekB_after[d];
+    return (!x && !y) || (x && y && x.card.id === y.card.id);
+  });
+  assert(sameB, 'vector redo to B restores exact 8-direction previews');
+  assert(peekB_after.down && peekB_after.down.type === 'undo', 'opposite direction at B is undo');
+
+  var expectedId = peekB_after.rightUp.card.id;
+  var moved = e.navigate('rightUp');
+  assert(moved !== null && moved.card.id === expectedId,
+    'navigating another direction after vector undo/redo lands on exact previewed card');
+})();
+
 console.log('\n' + '='.repeat(50));
 console.log('Results: ' + passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);
