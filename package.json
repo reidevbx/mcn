@@ -1,20 +1,23 @@
 {
   "name": "@reichill/dcl",
-  "version": "0.10.0",
-  "description": "Directional Constraint Locking — a spatial-movement-driven multidimensional filtering algorithm",
+  "version": "1.0.0",
+  "description": "2D Momentum Compass — a zero-dead-end, 8-direction spatial navigation engine for vector spaces (photos, cards, embeddings)",
   "main": "public/dcl.js",
+  "types": "public/dcl.d.ts",
   "scripts": {
-    "test": "node test-memory.js && node test-vector.js && node test-compass.js"
+    "test": "node test.js"
   },
   "files": [
-    "public/dcl.js"
+    "public/dcl.js",
+    "public/dcl.d.ts"
   ],
   "keywords": [
     "algorithm",
-    "filtering",
     "spatial-navigation",
-    "constraint-locking",
-    "multidimensional",
+    "momentum-compass",
+    "vector-exploration",
+    "embedding-navigation",
+    "pca",
     "exploration"
   ],
   "license": "MIT",

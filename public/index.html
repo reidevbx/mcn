@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DCL — Directional Constraint Locking &amp; Momentum Compass</title>
-  <meta name="description" content="A spatial-movement-driven exploration algorithm. Navigate in 8 directions with 2D Momentum Compass (zero dead ends) or Classic exact-match locking.">
-  <meta property="og:title" content="DCL — Directional Constraint Locking &amp; Momentum Compass">
-  <meta property="og:description" content="A spatial-movement-driven exploration algorithm with 2D Momentum Compass and Classic locking.">
+  <title>DCL — 2D Momentum Compass Spatial Navigation</title>
+  <meta name="description" content="A zero-dead-end, 8-direction spatial exploration algorithm powered by a 2D Momentum Compass over vector spaces.">
+  <meta property="og:title" content="DCL — 2D Momentum Compass Spatial Navigation">
+  <meta property="og:description" content="Explore multidimensional vector spaces in 8 directions with bounded EMA momentum and zero dead ends.">
   <meta property="og:type" content="website">
   <link rel="alternate" hreflang="zh-Hant" href="./zh/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,61 +15,57 @@
 </head>
 <body
   data-lang="en"
-  data-i18n-hint="Click any direction to start"
-  data-i18n-fifo="FIFO unlock:"
-  data-i18n-pool-empty="No constraints locked yet"
   data-i18n-trail-empty="No trail yet"
-  data-i18n-pool-label-classic="POOL SIZE"
-  data-i18n-pool-label-compass="VISITED"
-  data-i18n-pool-title-classic="Candidate Pool"
-  data-i18n-pool-title-compass="Local Candidates (Top-M Scored)"
   data-i18n-compass-idle="Momentum (0.00, 0.00) · click any surrounding card"
   data-i18n-compass-pool-empty="Click any surrounding card to see scored local neighbors"
   data-i18n-lens="Lens"
   data-i18n-undo="UNDO"
   data-i18n-redo="REDO"
-  data-i18n-footer-classic="100 cards · 8 directions · A–T categories"
-  data-i18n-footer-compass="160 visual cards · 2D Momentum Compass · zero dead ends"
 >
 
   <section id="intro">
     <div class="wordmark">
-      <span>DCL · Spatial Exploration Engine</span>
+      <span>DCL · 2D Momentum Compass</span>
       <a class="lang-switch" href="./zh/">中文</a>
     </div>
-    <h1 id="hero-title">Direction as Intent,<br><span>Zero Dead Ends</span></h1>
-    <p class="tagline" id="hero-tagline">Explore multidimensional spaces by moving in 8 directions. Compass mode maps 2 orthonormal PCA axes onto a true 2D plane (diagonals blend both axes), accumulates smooth EMA momentum, and surfs boundaries without ever getting stuck.</p>
-    <div class="rules-grid" id="rules-grid"></div>
+    <h1>Direction as Intent,<br><span>Zero Dead Ends</span></h1>
+    <p class="tagline">Explore multidimensional spaces by moving in 8 directions. DCL maps 2 orthonormal PCA axes onto a true 2D plane (diagonals blend both axes), accumulates smooth EMA momentum, preserves off-plane cohesion, and surfs boundaries without ever getting stuck.</p>
+    <div class="rules-grid">
+      <div class="rule">
+        <div class="rule-num">RULE 01</div>
+        <div class="rule-text">All 8 directions form a <strong>true 2D compass</strong> — <code>↗</code> blends <code>↑</code> and <code>→</code>, while off-plane dimensions keep visual vibe coherent.</div>
+      </div>
+      <div class="rule">
+        <div class="rule-num">RULE 02</div>
+        <div class="rule-text">Each step updates a bounded <strong>EMA momentum</strong> vector — your path softly leans subsequent moves and fades naturally.</div>
+      </div>
+      <div class="rule">
+        <div class="rule-num">RULE 03</div>
+        <div class="rule-text">At dataset extremes, <strong>ridge surfing</strong> glides across nearby top-tier cards with recency cooldown — zero dead ends.</div>
+      </div>
+      <div class="rule">
+        <div class="rule-num">RULE 04</div>
+        <div class="rule-text">All 8 surrounding previews are <strong>100% distinct</strong> and preserved across undo/redo. Click <strong>Switch Lens</strong> to rotate PCA axes.</div>
+      </div>
+    </div>
     <div class="divider"></div>
   </section>
 
   <section id="demo">
-    <div id="mode-tabs">
-      <button class="mode-tab active" id="tab-compass" onclick="switchMode('compass')">
-        <span>Compass Mode</span>
-        <span class="mode-badge">2D Momentum</span>
-      </button>
-      <button class="mode-tab" id="tab-classic" onclick="switchMode('classic')">
-        <span>Classic Mode</span>
-        <span class="mode-badge">Exact Lock</span>
-      </button>
-    </div>
-
     <div id="status">
       <div class="status-locks" id="locks-bar">
-        <span class="status-hint">Click any direction to start</span>
+        <span class="status-hint">Click any surrounding card to start</span>
       </div>
       <div class="status-pool">
-        <div class="pool-num" id="pool-count">1</div>
-        <div class="pool-label" id="pool-label">VISITED</div>
+        <div class="pool-num" id="pool-count">1/160</div>
+        <div class="pool-label">VISITED</div>
       </div>
     </div>
 
-    <div id="fifo-toast"></div>
     <div id="navigator"></div>
 
     <div id="pool-display">
-      <div class="pool-title" id="pool-title">Local Candidates (Top-M Scored)</div>
+      <div class="pool-title">Local Candidates (Top-M Scored)</div>
       <div class="pool-cards" id="pool-cards">
         <span class="pool-empty">Click any surrounding card to see scored local neighbors</span>
       </div>
@@ -84,16 +80,16 @@
       <button class="ctrl-btn" onclick="resetDCL()">Reset</button>
       <button class="ctrl-btn" onclick="clearHistory()">Clear trail</button>
       <button class="ctrl-btn" id="lens-btn" onclick="cycleLens()">Switch Lens</button>
-      <label class="ctrl-toggle" id="memory-toggle-wrap"><input type="checkbox" id="memory-toggle" onchange="toggleMemory(this.checked)"><span id="memory-toggle-label">Auto-undo</span></label>
+      <label class="ctrl-toggle"><input type="checkbox" id="memory-toggle" onchange="toggleAutoUndo(this.checked)"><span>Auto-undo</span></label>
       <button class="ctrl-btn" id="undo-btn" onclick="undoDCL()" disabled>Undo</button>
       <button class="ctrl-btn" id="redo-btn" onclick="redoDCL()" disabled>Redo</button>
     </div>
   </section>
 
   <footer id="footer">
-    <span class="footer-text">DCL Algorithm</span>
+    <span class="footer-text">DCL v1.0</span>
     <a class="footer-link" href="https://github.com/reidevbx/dcl" target="_blank" rel="noopener">GitHub</a>
-    <span class="footer-text" id="footer-meta" style="color:var(--border2)">160 visual cards · 2D Momentum Compass · zero dead ends</span>
+    <span class="footer-text" style="color:var(--border2)">160 visual cards · 2D Momentum Compass · zero dead ends</span>
   </footer>
 
   <script src="dcl.js"></script>

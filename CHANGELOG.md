@@ -7,40 +7,23 @@
 > 版本狀態說明：Git 歷史中只有 `v0.8.1` 與 `v0.9.0` 具有 tag。其他版本由 `package.json` 與文件提交重建；
 > 日期採用對應提交日期，不代表 npm 實際發布時間。
 
-## [Unreleased] — 目標版本 0.10.0
+## [1.0.0] — 2026-12-16
+
+### 破壞性變更（Breaking Changes）
+
+- **收斂為單一核心演算法**：移除舊版 `classic`（離散等值鎖 + FIFO）與過渡版 `vector`（4 軸硬門檻鎖 + FIFO）模式，將 **2D 動量羅盤（Momentum Compass）** 正式升格為唯一預設演算法。
+- 移除舊版公開匯出 `DCL.generateCards`、`DCL.getPool`、`DCL.getAllMatch`，公開 API 精簡為 `{ DIRS, create, register, use }`。
+- `DCL.create(opts)` 支援直接在頂層傳入 `vectorize`、`normalization`、`axes`、`lenses`、`momentum`、`decay`、`cohesion`、`temperature`、`recentSize`、`recentPenalty`、`localK`、`topM`、`strategy`（亦向下相容 `navigation: { mode: 'compass', ... }` 包裝）；省略 `vectorize` 時預設讀取 `card.vector`。
+- 回傳物件移除已不再使用的 `lockMap`、`lockOrder`、`released` 欄位，聚焦於 `card`、`candidates`、`allMatches`、`momentum`、`lensIndex`。
 
 ### 新增
 
-- 新增 `compass` 模式（2D 動量羅盤導航）：以真正 2D 正交平面映射 8 方向（對角線即合成方向），搭配有界 EMA 方向動量、局部尺度無因次化目標打分、正交維度相似度與近期防重複冷卻，解決極值死路與 FIFO 連坐問題。
-- `compass` 模式支援 `normalization`（預設 `'center'` 保留特徵權重，另支援 `'zscore'`／`'none'`）、混合式 PCA（低維對稱共變異數、高維 $O(nD)$ 無矩陣冪迭代）、`setLens()` 鏡頭切換，以及 `peekAll()` 8 格卡片去重。
-- `memory` 插件支援選配 `{ autoUndo: false }`，並完整保存／還原 `compass` 模式的動量、鏡頭索引與近期造訪紀錄。
-- 新增 `test-compass.js` 測試套件與 `docs/zh/compass.md` 規格及串接指南。
-- `getVectorData(cardOrId)` 省略參數時預設回傳當前卡 `state.cur`。
-- 新增 opt-in 向量相似導航：先以完整標準化向量尋找近鄰，再以四條 PCA 軸將相似卡分配到八個方向。
-- 支援 `navigation.vectorize(card)`、預先計算的 `navigation.axes`、`nearestK`、`maxNeighbors`，以及加權／均勻隨機選擇。
-- 新增向量軸門檻鎖；成功移動後，門檻更新為落點卡座標。
-- 新增 `getVectorData(cardOrId)`，供消費端讀取標準化向量與四軸座標。
-- 新增 `setFilter`、`clearFilter` 與 `jumpTo`；搜尋與篩選會清空方向鎖、undo/redo、方向路徑與 peek cache，重新開始探索。
-- 新增完整向量模式測試及 `npm test` 指令。
-- 新增中英文 README 向量模式使用範例。
-
-### 變更
-
-- 向量模式的候選池改為相似度優先，距離較近的卡片具有較高選取機率。
-- 向量模式使用四個 canonical axis lock，而不是八個互相獨立的方向鎖。
-- 重新操作同一軸時會刷新 FIFO 順序；對向操作覆寫同一軸的極性與門檻。
-- 套件版本預先調整為 `0.10.0`，尚未建立 release commit 或 tag。
-
-### 修正
-
-- `memory` 插件在 `undo()`／`redo()` 時一併保存與還原該節點的 `peekCache`／`peekAllCache` 快照並同步 `dirHint`（`'undo'`／`'redo'`／`'navigate'`），避免回退後周圍 8 格重新洗牌或後續 `navigate(dir)` 與預覽落點不一致。
-- 到達向量軸最高／最低點時，導航現在停在原卡，不釋放主動軸、不新增歷史，並回傳 `null`。
-- FIFO 只在近鄰中存在可前進卡、但被其他舊鎖阻擋時觸發；本次主動操作軸不會被釋放。
-- memory plugin 現可正確保存與還原向量鎖，並在搜尋／篩選重啟時清除舊歷史與預覽快取。
-
-### 維運
-
-- GitHub Pages workflow 新增手動觸發入口（`workflow_dispatch`）。
+- 內建 TypeScript 型別定義檔 `public/dcl.d.ts`（`package.json` 新增 `types` 欄位）。
+- 完整 2D 動量羅盤導航引擎：2 條正交 PCA（或自訂）軸映射真正 2D 羅盤、有界 EMA 動量、無因次局部尺度目標打分、正交維度凝聚力、沿脊滑行（零死路）、近期防重複冷卻、混合式 PCA（低維對稱共變異數、高維 $O(nD)$ 無矩陣冪迭代）、`setLens()` 視角切換與 `peekAll()` 8 格 100% 不重複預覽。
+- `memory` 插件支援選配 `{ autoUndo: false }`，並在 `undo()`／`redo()` 時完整保存與還原該節點的狀態（`cur`、`momentum`、`lensIndex`、`recent`）與 `peekCache`／`peekAllCache` 預覽快照。
+- `getVectorData(cardOrId?)` 省略參數時預設回傳當前卡 `state.cur`。
+- 升級中英文互動 Demo（`public/`）為純 2D 動量羅盤視覺漸層卡片體驗。
+- 整合為單一完整測試套件 `test.js`（81 項測試）。
 
 ## [0.9.0] — 2026-07-06
 

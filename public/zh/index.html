@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DCL — 方向約束鎖定與 2D 動量羅盤演算法</title>
-  <meta name="description" content="以空間移動行為驅動的多維探索演算法。支援零死路 2D 動量羅盤（Compass）與經典等值鎖定（Classic）。">
-  <meta property="og:title" content="DCL — 方向約束鎖定與 2D 動量羅盤演算法">
-  <meta property="og:description" content="以空間移動行為驅動的多維探索演算法，支援零死路 2D 動量羅盤與經典等值鎖定。">
+  <title>DCL — 2D 動量羅盤空間導航演算法</title>
+  <meta name="description" content="專為靈感照片與卡牌設計的零死路 8 方向 2D 動量羅盤空間探索演算法。">
+  <meta property="og:title" content="DCL — 2D 動量羅盤空間導航演算法">
+  <meta property="og:description" content="以 2D 動量羅盤探索高維向量空間，支援平滑慣性、視角切換與零死路沿脊滑行。">
   <meta property="og:type" content="website">
   <link rel="alternate" hreflang="en" href="../">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,61 +15,57 @@
 </head>
 <body
   data-lang="zh"
-  data-i18n-hint="點任意方向開始"
-  data-i18n-fifo="FIFO 解鎖："
-  data-i18n-pool-empty="尚未鎖定任何條件"
   data-i18n-trail-empty="尚無軌跡"
-  data-i18n-pool-label-classic="候選池"
-  data-i18n-pool-label-compass="已瀏覽"
-  data-i18n-pool-title-classic="候選池（Candidate Pool）"
-  data-i18n-pool-title-compass="局部候選池（Top-M 軟性打分）"
   data-i18n-compass-idle="動量 (0.00, 0.00) · 點擊周圍任一張卡片開始漂流"
   data-i18n-compass-pool-empty="點擊周圍任一張卡片即可檢視當步近鄰候選"
   data-i18n-lens="視角"
   data-i18n-undo="回退"
   data-i18n-redo="重做"
-  data-i18n-footer-classic="100 張卡片 · 8 個方向 · A–T 分類"
-  data-i18n-footer-compass="160 張視覺卡片 · 2D 動量羅盤 · 零死路"
 >
 
   <section id="intro">
     <div class="wordmark">
-      <span>DCL · 空間探索引擎</span>
+      <span>DCL · 2D 動量羅盤</span>
       <a class="lang-switch" href="../">EN</a>
     </div>
-    <h1 id="hero-title">方向即意向<br><span>永不走到死路</span></h1>
-    <p class="tagline" id="hero-tagline">以 8 方向移動驅動的多維探索演算法。Compass 模式將兩條正交 PCA 軸映射到真正的 2D 平面（對角線即兩軸合成），以平滑的 EMA 動量累積軌跡偏好，抵達邊界時自動沿脊滑行。</p>
-    <div class="rules-grid" id="rules-grid"></div>
+    <h1>方向即意向<br><span>永不走到死路</span></h1>
+    <p class="tagline">以 8 方向移動驅動的多維空間探索演算法。DCL 將兩條正交 PCA 軸映射到真正的 2D 平面（對角線即兩軸合成），以平滑的 EMA 動量累積軌跡偏好、維持其餘維度連貫性，抵達邊界時自動沿脊滑行。</p>
+    <div class="rules-grid">
+      <div class="rule">
+        <div class="rule-num">規則 01</div>
+        <div class="rule-text">8 個方向構成<strong>真正的 2D 羅盤</strong>——<code>↗</code> 就是 <code>↑</code> 與 <code>→</code> 的合成，其餘維度則保持色調與風格連貫。</div>
+      </div>
+      <div class="rule">
+        <div class="rule-num">規則 02</div>
+        <div class="rule-text">每一步更新有界的 <strong>EMA 動量</strong>，自然記住走過的方向偏好並平滑淡出，不需要粗暴拆鎖。</div>
+      </div>
+      <div class="rule">
+        <div class="rule-num">規則 03</div>
+        <div class="rule-text">走到極值邊界時會自動<strong>沿脊滑行</strong>，搭配近期冷卻防鬼打牆，保證<strong>永無死路</strong>。</div>
+      </div>
+      <div class="rule">
+        <div class="rule-num">規則 04</div>
+        <div class="rule-text">周圍 8 格預覽<strong>保證 100% 不重複</strong>且在回退／重做時完整保留。點擊<strong>切換視角</strong>可旋轉至下一組 PCA 軸。</div>
+      </div>
+    </div>
     <div class="divider"></div>
   </section>
 
   <section id="demo">
-    <div id="mode-tabs">
-      <button class="mode-tab active" id="tab-compass" onclick="switchMode('compass')">
-        <span>Compass 模式</span>
-        <span class="mode-badge">2D 動量羅盤</span>
-      </button>
-      <button class="mode-tab" id="tab-classic" onclick="switchMode('classic')">
-        <span>Classic 模式</span>
-        <span class="mode-badge">經典等值鎖</span>
-      </button>
-    </div>
-
     <div id="status">
       <div class="status-locks" id="locks-bar">
-        <span class="status-hint">點任意方向開始</span>
+        <span class="status-hint">點擊周圍任一張卡片開始漂流</span>
       </div>
       <div class="status-pool">
-        <div class="pool-num" id="pool-count">1</div>
-        <div class="pool-label" id="pool-label">已瀏覽</div>
+        <div class="pool-num" id="pool-count">1/160</div>
+        <div class="pool-label">已瀏覽</div>
       </div>
     </div>
 
-    <div id="fifo-toast"></div>
     <div id="navigator"></div>
 
     <div id="pool-display">
-      <div class="pool-title" id="pool-title">局部候選池（Top-M 軟性打分）</div>
+      <div class="pool-title">局部候選池（Top-M 軟性打分）</div>
       <div class="pool-cards" id="pool-cards">
         <span class="pool-empty">點擊周圍任一張卡片即可檢視當步近鄰候選</span>
       </div>
@@ -84,16 +80,16 @@
       <button class="ctrl-btn" onclick="resetDCL()">重置</button>
       <button class="ctrl-btn" onclick="clearHistory()">清除軌跡</button>
       <button class="ctrl-btn" id="lens-btn" onclick="cycleLens()">切換視角</button>
-      <label class="ctrl-toggle" id="memory-toggle-wrap"><input type="checkbox" id="memory-toggle" onchange="toggleMemory(this.checked)"><span id="memory-toggle-label">反方向回退</span></label>
+      <label class="ctrl-toggle"><input type="checkbox" id="memory-toggle" onchange="toggleAutoUndo(this.checked)"><span>反方向回退</span></label>
       <button class="ctrl-btn" id="undo-btn" onclick="undoDCL()" disabled>回退</button>
       <button class="ctrl-btn" id="redo-btn" onclick="redoDCL()" disabled>重做</button>
     </div>
   </section>
 
   <footer id="footer">
-    <span class="footer-text">DCL 演算法</span>
+    <span class="footer-text">DCL v1.0</span>
     <a class="footer-link" href="https://github.com/reidevbx/dcl" target="_blank" rel="noopener">GitHub</a>
-    <span class="footer-text" id="footer-meta" style="color:var(--border2)">160 張視覺卡片 · 2D 動量羅盤 · 零死路</span>
+    <span class="footer-text" style="color:var(--border2)">160 張視覺卡片 · 2D 動量羅盤 · 零死路</span>
   </footer>
 
   <script src="../dcl.js"></script>
