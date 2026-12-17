@@ -80,6 +80,7 @@
         vector: [warmth, lightness, saturation, contrast],
         gradient: 'linear-gradient(' + deg + 'deg, ' + color1 + ', ' + color2 + ')',
         swatch: color1,
+        hslLabel: hue1 + '° ' + sat1 + '% ' + lig1 + '%',
         meta: 'W' + Math.round(warmth * 9) + ' L' + Math.round(lightness * 9) + ' S' + Math.round(saturation * 9)
       });
     }
@@ -181,7 +182,10 @@
         el.innerHTML =
           '<div class="tile-top"><span class="tile-tag">NOW</span><span class="tile-meta">' + cur.meta + '</span></div>' +
           '<div class="card-id">#' + cardLabel(cur) + '</div>' +
-          '<div class="card-sub">' + cur.swatch + '</div>';
+          '<div class="card-sub" title="' + cur.swatch + '">' +
+            '<span class="swatch-full">' + cur.swatch + '</span>' +
+            '<span class="swatch-compact">' + cur.hslLabel + '</span>' +
+          '</div>';
         nav.appendChild(el);
       } else {
         var p = peeks[key];

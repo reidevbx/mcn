@@ -19,6 +19,9 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 16px; }
+
+/* Fast repeated taps should navigate, while scrolling and pinch zoom still work. */
+body, #navigator, button, label, input, a { touch-action: manipulation; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -32,10 +35,13 @@ body {
 
 /* ── Intro ── */
 
-#intro {
+#intro, #guide {
   width: 100%;
   max-width: 680px;
-  padding: 56px 24px 0;
+  padding: 0 24px;
+}
+#intro {
+  padding-top: 56px;
 }
 
 .wordmark {
@@ -221,10 +227,13 @@ h1 span { color: var(--accent-light); }
 
 #navigator {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 20px;
 }
+
+#navigator > * { min-width: 0; min-height: 0; }
+.swatch-compact { display: none; }
 
 .dir-btn {
   background: var(--surface);
@@ -695,8 +704,144 @@ h1 span { color: var(--accent-light); }
 
 /* ── Responsive ── */
 
-@media (max-width: 480px) {
-  .rules-grid { grid-template-columns: 1fr; }
-  .dir-val { font-size: 22px; }
-  .card-id { font-size: 28px; }
+@media (max-width: 640px), (max-height: 500px) and (max-width: 1000px) {
+  :root {
+    --gutter: clamp(12px, 4vw, 20px);
+    --muted: #a2a6c2;
+  }
+
+  #intro, #guide, #demo, #footer { padding-inline: var(--gutter); }
+  #intro { padding-top: 12px; }
+  .wordmark { margin-bottom: 12px; font-size: 10px; letter-spacing: .09em; }
+  .wordmark::after { order: 1; }
+  .lang-switch { order: 2; padding: 9px 12px; font-size: 12px; }
+  h1 { font-size: clamp(22px, 6.5vw, 28px); margin-bottom: 16px; }
+
+  /* Keep the compass and its controls together, before the longer explanation. */
+  #guide { order: 1; }
+  .rules-grid { grid-template-columns: 1fr; margin-bottom: 24px; }
+  .tagline { margin-bottom: 16px; font-size: 14px; }
+  .divider { display: none; }
+  #demo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'status' 'cards' 'controls' 'history' 'pool';
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  #demo > * { margin-bottom: 0; }
+  #status { grid-area: status; gap: 6px; }
+  .status-locks {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .lens-pill { min-height: 32px; padding-inline: 12px; font-size: 12px; }
+  .momentum-pill, .status-hint {
+    font-size: 12px;
+    line-height: 18px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-style: normal;
+  }
+  .status-pool { min-width: 76px; padding: 8px; align-items: center; }
+  .pool-num { font-size: 18px; }
+
+  #navigator {
+    grid-area: cards;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    aspect-ratio: 1;
+    gap: 6px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dir-btn.compass-tile, #current-card.compass-card {
+    padding: clamp(5px, 1.6vw, 9px);
+    gap: 2px;
+  }
+  .tile-bottom { flex-direction: column; gap: 2px; }
+  .tile-meta { font-size: 10px; }
+  .tile-meta, .tile-id, #current-card.compass-card .card-id {
+    text-shadow: 0 1px 3px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.5);
+  }
+  .tile-arrow { font-size: 15px; }
+  .tile-id { font-size: 15px; }
+  .tile-tag { letter-spacing: 0; padding: 2px 4px; }
+  #current-card.compass-card .card-id { font-size: clamp(20px, 5.5vw, 28px); }
+  #current-card.compass-card .card-sub {
+    font-size: clamp(9px, 2.6vw, 11px);
+    padding: 3px 4px;
+    letter-spacing: 0;
+  }
+  .swatch-full { display: none; }
+  .swatch-compact { display: inline; }
+
+  #controls {
+    grid-area: controls;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ctrl-btn, .ctrl-toggle {
+    min-height: 44px;
+    padding: 4px;
+    letter-spacing: 0;
+    font-size: clamp(11px, 3.2vw, 13px);
+    color: var(--text);
+    justify-content: center;
+  }
+  .ctrl-toggle { gap: 4px; }
+  .ctrl-toggle input { width: 16px; height: 16px; }
+  #history-row { grid-area: history; padding: 10px; }
+  #pool-display { grid-area: pool; padding: 12px; }
+  .pool-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pool-empty { grid-column: 1 / -1; }
+  .pool-swatch { padding: 4px 0; gap: 4px; justify-content: center; }
+
+  #footer { order: 2; flex-wrap: wrap; gap: 12px; padding-bottom: 24px; }
+  .footer-text:last-child { width: 100%; line-height: 1.5; }
+}
+
+@media (max-width: 360px) {
+  .wordmark { letter-spacing: .035em; }
+  .wordmark::after { display: none; }
+  .lang-switch { margin-left: auto; }
+  .tile-meta { font-size: 9px; }
+}
+
+@media (min-width: 568px) and (max-width: 1000px) and (max-height: 500px) {
+  #intro {
+    max-width: 840px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-block: 8px;
+    gap: 12px;
+  }
+  .wordmark { display: contents; }
+  .wordmark::after { display: none; }
+  h1 { font-size: 15px; margin: 0; }
+
+  #demo {
+    max-width: 840px;
+    grid-template-columns: minmax(0, clamp(264px, 100svh - 56px, 52%)) minmax(0, 1fr);
+    grid-template-areas:
+      'cards status'
+      'cards controls'
+      'cards history'
+      'pool pool';
+    grid-template-rows: auto auto 1fr auto;
+    align-items: start;
+  }
+  #controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .momentum-pill, .status-hint { font-size: 11px; }
+  .tile-tag { padding-inline: 3px; }
+  #current-card.compass-card, .dir-btn.compass-tile { padding: 5px; }
+  #current-card.compass-card .card-sub, .tile-meta { font-size: 9px; }
+  #current-card.compass-card .card-id { font-size: 20px; }
+  .pool-cards { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }

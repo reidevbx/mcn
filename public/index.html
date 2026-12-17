@@ -11,12 +11,12 @@
   <link rel="alternate" hreflang="zh-Hant" href="./zh/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body
   data-lang="en"
   data-i18n-trail-empty="No trail yet"
-  data-i18n-compass-idle="Momentum (0.00, 0.00) · click any surrounding card"
+  data-i18n-compass-idle="Tap a card to start"
   data-i18n-compass-pool-empty="Click any surrounding card to see scored local neighbors"
   data-i18n-lens="Lens"
   data-i18n-undo="UNDO"
@@ -29,6 +29,9 @@
       <a class="lang-switch" href="./zh/">中文</a>
     </div>
     <h1>Direction as Intent,<br><span>Zero Dead Ends</span></h1>
+  </section>
+
+  <section id="guide">
     <p class="tagline">Explore multidimensional spaces by moving in 8 directions. MCN maps 2 orthonormal PCA axes onto a true 2D plane (diagonals blend both axes), accumulates smooth EMA momentum, preserves off-plane cohesion, and surfs boundaries without ever getting stuck.</p>
     <div class="rules-grid">
       <div class="rule">
@@ -89,10 +92,10 @@
   <footer id="footer">
     <span class="footer-text">MCN v1.0</span>
     <a class="footer-link" href="https://github.com/reidevbx/mcn" target="_blank" rel="noopener">GitHub</a>
-    <span class="footer-text" style="color:var(--border2)">160 visual cards · 2D Momentum Compass · zero dead ends</span>
+    <span class="footer-text">160 visual cards · 2D Momentum Compass · zero dead ends</span>
   </footer>
 
   <script src="mcn.js"></script>
-  <script src="demo.js"></script>
+  <script src="demo.js?v=2"></script>
 </body>
 </html>

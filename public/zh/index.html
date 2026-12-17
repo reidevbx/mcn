@@ -11,12 +11,12 @@
   <link rel="alternate" hreflang="en" href="../">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../style.css?v=2">
 </head>
 <body
   data-lang="zh"
   data-i18n-trail-empty="尚無軌跡"
-  data-i18n-compass-idle="動量 (0.00, 0.00) · 點擊周圍任一張卡片開始漂流"
+  data-i18n-compass-idle="點選周圍色卡開始探索"
   data-i18n-compass-pool-empty="點擊周圍任一張卡片即可檢視當步近鄰候選"
   data-i18n-lens="視角"
   data-i18n-undo="回退"
@@ -29,6 +29,9 @@
       <a class="lang-switch" href="../">EN</a>
     </div>
     <h1>方向即意向<br><span>永不走到死路</span></h1>
+  </section>
+
+  <section id="guide">
     <p class="tagline">以 8 方向移動驅動的多維空間探索演算法。MCN 將兩條正交 PCA 軸映射到真正的 2D 平面（對角線即兩軸合成），以平滑的 EMA 動量累積軌跡偏好、維持其餘維度連貫性，抵達邊界時自動沿脊滑行。</p>
     <div class="rules-grid">
       <div class="rule">
@@ -89,10 +92,10 @@
   <footer id="footer">
     <span class="footer-text">MCN v1.0</span>
     <a class="footer-link" href="https://github.com/reidevbx/mcn" target="_blank" rel="noopener">GitHub</a>
-    <span class="footer-text" style="color:var(--border2)">160 張視覺卡片 · 2D 動量羅盤 · 零死路</span>
+    <span class="footer-text">160 張視覺卡片 · 2D 動量羅盤 · 零死路</span>
   </footer>
 
   <script src="../mcn.js"></script>
-  <script src="../demo.js"></script>
+  <script src="../demo.js?v=2"></script>
 </body>
 </html>
